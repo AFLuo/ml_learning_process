@@ -1,0 +1,5 @@
+# Local setup artifact delivered during SSH setup — public data, but not source
+github_key.pub
+
+# macOS noise
+.DS_Store

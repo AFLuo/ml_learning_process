@@ -19,6 +19,25 @@ papers/  one folder per paper: NOTES.md, impl.py, test_impl.py, RESULTS.md
 capstone/
 ```
 
+## Run
+
+Environment lives in `.venv/` (gitignored). Python 3.9 · torch 2.8.0 (MPS) ·
+numpy 2.0.2 · pytest 8.4.2.
+
+```bash
+.venv/bin/python -m pytest -q                     # everything
+.venv/bin/python -m pytest w1/autograd -q         # one day
+```
+
+Or activate it: `source .venv/bin/activate`, then `python` / `pytest` / `git`.
+
+Rebuild from scratch if needed:
+
+```bash
+python3 -m venv .venv
+PIP_CACHE_DIR=$PWD/.tools/pipcache .venv/bin/python -m pip install torch numpy pytest
+```
+
 ## Notes
 
 - `github_key.pub` is intentionally untracked: it is a local setup artifact,

@@ -3,3 +3,10 @@ github_key.pub
 
 # macOS noise
 .DS_Store
+
+# Local Python environment (rebuilt via .tools/, see PLAN.md)
+.venv/
+.tools/
+__pycache__/
+*.pyc
+.pytest_cache/

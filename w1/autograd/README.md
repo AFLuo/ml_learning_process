@@ -1,5 +1,9 @@
 # Day 1 — Autograd from scratch
 
+> New to autograd? Read [AUTOGRAD.md](AUTOGRAD.md) first — it derives the whole
+> algorithm, works two examples by hand, and explains why reverse mode wins.
+> Then come back here and implement.
+
 **Timebox:** 2 h. **Definition of done:** `pytest` green, and you can answer the
 three questions at the bottom without looking anything up.
 

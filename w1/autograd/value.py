@@ -26,6 +26,11 @@ class Value:
     """A scalar that remembers how it was computed."""
 
     def __init__(self, data, _children=(), _op=""):
+        self.data = float(data)
+        grad = 0.0
+        children = set(_children)
+        op = _op
+        data = float(0.0)
         raise NotImplementedError("store data as float, grad as 0.0, children, op")
 
     # ---------------- arithmetic ----------------

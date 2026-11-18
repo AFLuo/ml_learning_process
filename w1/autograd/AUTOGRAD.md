@@ -3,6 +3,10 @@
 Read §1–6 first, then go implement. §7–10 are for when tests fail and you need to
 know *why* rather than *what*.
 
+**Appendix A** (vectorization / VJPs) is deliberately last: it's how tensors change
+the picture, and it is **not** needed to pass the Day 1 tests. Read it when you get
+to Day 2 — or now, if you're curious. Nothing in the exercise depends on it.
+
 **TL;DR.** Every computed value becomes a node in a DAG. Each op records (a) the
 values it consumed and (b) how sensitive its output is to each of them. To
 differentiate, start at the output with gradient 1, walk the DAG in reverse
@@ -212,7 +216,8 @@ document — it's also how you verify a Triton kernel later.
 
 ## 10. From scalars to tensors
 
-Everything above holds; only the local derivative changes shape.
+Everything above holds; only the local derivative changes shape. (Appendix A has
+the full treatment — Day 2+ material, safe to skip for now.)
 
 For a tensor op, the local derivative is a Jacobian, and backward computes
 `vᵀJ` — a **vector-Jacobian product** (VJP) — not the full Jacobian. The VJP is
@@ -325,3 +330,105 @@ Implement the engine for three ops only (`+`, `*`, `relu`), write `backward`, an
 hand-verify the §5 example in the REPL with `print(node.grad)` at each stage. Once
 numbers match your table, the algorithm is yours — the remaining ten methods are
 transcription of the derivative table.
+
+---
+
+# Appendix A — Vectorization and VJPs
+
+*Day 2+ material. None of Day 1's tests require it. Skim now, return later.*
+
+## A.1 The wrong mental model first
+
+If a node held a vector and you made **one node per element**, a `(512, 4096)`
+activation would add 2M nodes per op. A big model's forward pass would build
+billions of nodes and perform billions of scalar `_backward` calls. Correct, and
+catastrophically slow — the graph itself becomes the bottleneck, not the math.
+
+## A.2 The actual design: a node is the whole tensor
+
+| | scalar engine | tensor engine |
+|---|---|---|
+| node holds | a float | a whole array |
+| node granularity | per *value* | per *op* |
+| graph size | O(#values) | O(#ops) |
+| local derivative | a number | a VJP rule (a function) |
+| per-node grad | scalar | array of the node's shape |
+| topo sort, `+=`, zeroing | — | **identical** |
+
+Vectorization is therefore not something autograd "does internally". It is a
+change in **what a node is**: one node per `matmul`, whether the tensor is 4 wide
+or 4 million. Graph length tracks how many ops you wrote, not tensor size.
+
+## A.3 Jacobian → VJP
+
+For `y = f(x)` the local derivative is a Jacobian `J[i,j] = ∂yᵢ/∂xⱼ`. For
+`(4096 → 16384)` that is 67M entries *per op* — never materialized.
+
+You never need `J`. You need: given the incoming gradient `v = ∂L/∂y` (shape of
+`y`), produce `∂L/∂x = Jᵀv` (shape of `x`). That is a **vector-Jacobian product**,
+and it is always shape-preserving:
+
+```
+vjp: (grad_out, saved_inputs) -> grad_in
+```
+
+Each op's `_backward` becomes "call the VJP rule and accumulate". The scalar case
+is the special case where every shape is `()` and `Jᵀv` is just `local × v`.
+
+**Reverse mode computes VJPs. Forward mode computes JVPs** — same idea transposed,
+better when inputs are few and outputs many (the opposite of training).
+
+## A.4 The VJP table
+
+| forward | VJP | note |
+|---|---|---|
+| `y = f(x)` elementwise | `dx = dy * f'(x)` | Jacobian diagonal → no matmul |
+| `y = x + b` (b broadcast) | `dx = dy`, `db = dy.sum(0)` | **undo the broadcast by summing** |
+| `Y = X W` | `dX = dY Wᵀ`, `dW = Xᵀ dY` | the transpose *is* the VJP of matmul |
+| `y = softmax(x)` | `dx = y * (dy − (dy·y).sum(-1, keepdim))` | dense Jacobian, computed in O(n) |
+| `y = relu(x)` | `dx = dy * (x > 0)` | save `x`, not `y` |
+| `y = x.T`, reshape | `dy.T`, inverse reshape | view ops are free in both directions |
+| `y = x.sum()` | `dx = broadcast(dy)` | VJP of a reduction is a broadcast |
+| `y = W[idx]` (embedding) | `dW[idx] += dy` | **scatter-add**, not a sum |
+
+The last two rows are where shapes actually bite; they are inverses of each other
+(`sum` ↔ `broadcast`, `gather` ↔ scatter-add). Getting them wrong yields
+*silently wrong* gradients — shapes still line up, so nothing raises.
+
+## A.5 What the code change looks like
+
+Roughly 30 lines, and the graph machinery is untouched:
+
+```python
+class Tensor:                      # replaces Value
+    def __init__(self, data, children=(), op=""):
+        self.data = np.asarray(data, dtype=float)
+        self.grad = np.zeros_like(self.data)     # same shape as data — invariant
+        ...
+
+    def __matmul__(self, other):
+        out = Tensor(self.data @ other.data, (self, other), "@")
+        def _backward():
+            self.grad  += out.grad @ other.data.T   # dX = dY Wᵀ
+            other.grad += self.data.T @ out.grad   # dW = Xᵀ dY
+        out._backward = _backward
+        return out
+```
+
+**The invariant that keeps you sane:** every node's `grad` has the same shape as
+its `data`. A shape mismatch means a missing sum (undone broadcast) or a missing
+transpose. Assert it — it is the tensor analogue of `a + a == 2`.
+
+## A.6 Why this matters for the infra half
+
+- **Elementwise VJPs** (`relu`, `add`, `mul`) are memory-bandwidth bound: they
+  stream whole tensors to do almost no arithmetic. That is exactly why fusion
+  matters (Days 16–18) and why activation memory dominates training.
+- **Matmul VJPs** are compute bound and hit BLAS — same FLOPs as the forward.
+- **Embedding scatter-add** needs atomics in parallel, so it is a separate kernel
+  and a known bottleneck.
+
+So the two-part answer to "how does autograd handle vectorization": the graph
+moves to per-op granularity, and each node's rule becomes a VJP that is itself a
+batched tensor op. The chain rule is unchanged — it just composes shape-preserving
+functions instead of scalar multiplications.

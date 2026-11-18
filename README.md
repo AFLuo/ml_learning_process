@@ -2,9 +2,20 @@
 
 Working repository for this machine's DSH workspace.
 
-## Layout
+## Contents
 
-- Purpose and contents to be defined as the project takes shape.
+- [PLAN.md](PLAN.md) — 30-day implementation-first plan: CNN → Transformer → AI infra
+- [MATH.md](MATH.md) — math question stubs, filled in on request
+
+## Layout (grows as work happens)
+
+```
+w1/   foundations: autograd, MLP, CNN, ResNet
+w2/   sequences: RNN, attention, GPT, tokenizer
+w3/   inference: KV cache, quantization, serving, profiling
+w4/   scale: MoE, distributed, data/eval infra
+capstone/
+```
 
 ## Notes
 

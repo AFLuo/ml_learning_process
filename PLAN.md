@@ -19,6 +19,10 @@ benchmark + 5 lines of notes. Weekends get 3–4h blocks for the harder builds.
    week's centerpiece from memory. This is the only real test of retention.
 5. **Commit daily.** Small commits become your revision index.
 
+**Papers.** `PAPERS.md` holds the read-to-implement protocol (Triage → Shape →
+Skeleton → Math → Property → Claim) and the reading ladder already slotted into
+the days below. The rule: read the delta, implement the delta, verify the delta.
+
 **Hardware.** Weeks 1–2: Apple Silicon MPS locally, everything is small.
 Week 3–4 kernels/serving/distributed: rent CUDA. RTX 4090 ≈ $0.40–0.80/hr,
 A100 40GB ≈ $1.50–2.50/hr. Budget ~$40–80 for the month; use spot + stop

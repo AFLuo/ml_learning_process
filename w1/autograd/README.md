@@ -4,6 +4,10 @@
 > algorithm, works two examples by hand, and explains why reverse mode wins.
 > Then come back here and implement.
 
+> **After your first attempt**, read [RETROSPECTIVE.md](RETROSPECTIVE.md) — it
+> records the six mistakes made on the first pass, with the reasoning behind each
+> and the rule that prevents it. Worth more than the tests.
+
 **Timebox:** 2 h. **Definition of done:** `pytest` green, and you can answer the
 three questions at the bottom without looking anything up.
 

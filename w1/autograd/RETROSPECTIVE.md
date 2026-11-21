@@ -1,0 +1,190 @@
+# Retrospective — Day 1, scalar autograd engine
+
+Written 2026-11-18, after the second draft. Status at the time of writing:
+**12 of 19 tests passing**; every remaining failure comes from 5 mistakes below.
+
+The point of this file is not the score. It is that six of these seven failures
+came from two mechanical slips, and the one *real* design bug — the backward
+traversal — was invisible to the whole test suite. Both facts have causes worth
+knowing.
+
+---
+
+## What actually happened, in order
+
+1. **Started with no model of autograd at all.** First move was asking for a
+   derivation rather than copying an implementation. That was the right call,
+   and it cost one turn instead of a week of confusion.
+2. **First draft:** `__init__` with `grad`, `children`, `op` as *local*
+   variables.
+3. **Second draft:** all thirteen methods implemented, tests went 1 → 11 → 12.
+4. **Found the real bug by probing**, not by testing: `y = (x+1) + x` gave 3.0 or
+   4.0 depending on set iteration order, truth 2.0.
+
+---
+
+## The five mistakes
+
+### M1 · Node state stored as locals
+
+```python
+self.data = float(data)
+grad = 0.0                  # local
+children = set(_children)   # local
+op = _op                    # local
+```
+
+**What it does:** the node loses its gradient field entirely; the first test
+that reads `a.grad` raises `AttributeError`.
+
+**Why it was tempting:** the constructor reads like a function that *computes*
+values, and `_children`/`_op` arrive as parameters, so they look like locals. But
+a node outlives its constructor — everything the graph must remember has to hang
+off `self`.
+
+**The rule:** *if `backward()` will need it, `self.` it.*
+
+### M2 · `(self)` is not a tuple
+
+Four sites: `__neg__`, `relu`, `exp`, `log`. `(self)` is just `self` in
+parentheses; a one-element tuple is `(self,)`. So `set(_children)` tried to
+iterate a `Value` and raised `TypeError: 'Value' object is not iterable`.
+
+**Why it was tempting:** it looks identical to the correct code, and the comma is
+invisible at a glance.
+
+**Why it was expensive:** 6 of the 7 current failures trace to these 4 characters.
+The error surfaces far from the typo, inside `__init__`'s `set()`.
+
+**The rule:** run the op you just wrote immediately. One op → one test → one
+assertion. The bug was 4 lines away from where it reported.
+
+### M3 · A `_backward` closure that was never attached
+
+In `__rsub__` the closure was defined, then never assigned to `out._backward`, so
+it was garbage collected and the gradient stayed `0.0` — silently.
+
+**Why it was tempting:** `out._backward = _backward` is the same line in every
+method; the eye classifies it as boilerplate and skips it.
+
+**The distinction that matters:** M2 raised. M3 did not. A missing assignment
+produces a *wrong number with no traceback*, which is the most expensive class of
+bug in numerical code. The existing `test_rsub_with_float` caught it, which is
+exactly why every op needs a test.
+
+**The rule:** an op is done when all four things are recorded — data, children,
+op name, **and** the attached closure. That's a checklist, not a habit.
+
+### M4 · Over-strict guard on `pow`
+
+```python
+if self.data <= 0:
+    raise ValueError("Base must be greater than 0 for exponentiation.")
+```
+
+**The reasoning behind it:** correct insight, wrong scope. The derivative of
+`aˣ` with respect to *the exponent* needs `ln a`, so `a > 0`. But that
+restriction belongs to one term, not to the whole operation.
+
+**What it broke:** `(-2) ** 3` and `0 ** 2` both raise, though both are real and
+differentiable. Note the practical scale of this: `(pred - target) ** 2` in MSE
+has a negative base roughly half the time, and `0 ** 2` when prediction exactly
+matches. This guard alone would make a real loss function unusable.
+
+**The rule:** guard the case that is genuinely undefined (non-integer exponent
+with negative base), not the case that merely looks suspicious.
+
+### M5 · `backward()` as recursive pre-order DFS — the real bug
+
+```python
+def backward_pass(node):
+    node._backward()
+    for child in node.children:
+        backward_pass(child)
+```
+
+Two independent defects:
+
+1. **Not a reverse topological order.** On a DAG, a node with two consumers gets
+   flushed before the second contribution arrives (premature) and flushes again
+   on the second visit (duplicate).
+2. **Recursion.** 1500 nodes exceeds Python's ~1000 frames; `zero_grad` recursing
+   has the same problem.
+
+**Why it went unnoticed for so long:** every multi-path test in the suite shares
+*leaves*, and a leaf's `_backward` is `lambda: None` — firing it early or twice is
+a no-op. The bug needed a shared **intermediate**. `y = (x+1) + x` was the first
+graph in the session with that shape.
+
+**Evidence, `x = a+b`, truth `∂L/∂a = 2`:**
+
+| traversal | `x._backward` fired | `a.grad` |
+|---|---|---|
+| tree (`2*x + 1`) | 1 | 2.0 ✓ |
+| DAG, enter `x` first | 2 (premature) | 3.0 ✗ |
+| DAG, enter `x+1` first | 2 (duplicate) | 4.0 ✗ |
+| reverse topo | 1 | 2.0 ✓ |
+
+**Why recursion is the default trap:** tutorials demo trees. In a tree, pre-order
+*is* reverse-topological — each node has exactly one parent — so the code looks
+right and stays right until the first DAG.
+
+**The rule you arrived at yourself:** deposits may be many, the withdrawal must be
+exactly one, and it must be after the last deposit. Reverse topological order
+delivers both properties simultaneously.
+
+### M6 · Implicit belief that "tests pass" means "algorithm correct"
+
+The suite's 19 tests were written by someone (me) who also under-covered shared
+intermediates. Passing them was necessary, never sufficient. The finding came from
+asking "what shape isn't in here?" and building that shape by hand.
+
+**The rule:** for numerical code, correctness is a property you *prove* by probing
+unusual graphs, not a state you reach when the suite goes green.
+
+---
+
+## What you did well, and should keep
+
+- **Asked for the derivation before implementing.** The doc request was the
+  difference between typing a tutorial and owning the algorithm.
+- **Wrote the reasoning into comments.** The "four things to record" comment and
+  the `∂L/∂self = ∂L/∂y · ∂y/∂self` annotations are correct and are why the later
+  conceptual questions could be answered precisely instead of vaguely.
+- **Interrogated the failure mode: "efficiency or correctness?"** That question is
+  what turned a vague "something's off" into a demonstrated order-dependence. It's
+  the right instinct, and it generalises to every performance bug.
+- **Rebuilt the mental model out loud:** "wait until all of `x.grad` accumulates,
+  then propagate — that is a topological order." That *is* the algorithm. Reading
+  it back is more valuable than any number of passing tests.
+
+---
+
+## The five-item checklist to carry into the next engine
+
+1. State lives on `self` (M1).
+2. One-element tuples need the comma (M2).
+3. Attach the closure — an op is not done until it's wired (M3).
+4. Guard only the undefined case, never the merely suspicious one (M4).
+5. `backward()` = iterative post-order → zero → seed 1.0 → fire **once** per node
+   in reverse order (M5).
+
+## What remains for Day 1
+
+- `(self)` → `(self,)` at `__neg__` L78, `relu` L156, `exp` L164, `log` L175.
+- Iterative `backward()` (fixes both ordering and recursion).
+- `__pow__`: restrict the guard to non-integer exponents.
+- Then a regression test for the shared-intermediate DAG (the suite's real gap).
+
+## Why this transfers
+
+- **Day 2** swaps floats for arrays; the "exactly once" invariant doesn't change,
+  only the local derivative becomes a VJP.
+- **Week 2, attention**: residual connections `x + f(x)` have precisely the shape
+  that broke pre-order DFS. A model built on a pre-order engine would train, just
+  worse than it should, with no exception to point at.
+- **PyTorch**: `.grad` accumulates for the same reason — which is why
+  `zero_grad()` exists, and why forgetting it is the field's most common bug.
+- **Week 3, inference**: no backward pass means no saved graph, which is precisely
+  why a KV cache costs memory but no compute, and why quantization is allowed to
+  be non-differentiable.

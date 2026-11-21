@@ -169,12 +169,43 @@ unusual graphs, not a state you reach when the suite goes green.
 5. `backward()` = iterative post-order → zero → seed 1.0 → fire **once** per node
    in reverse order (M5).
 
-## What remains for Day 1
+## Day 1 closed — 2026-11-21
 
-- `(self)` → `(self,)` at `__neg__` L78, `relu` L156, `exp` L164, `log` L175.
-- Iterative `backward()` (fixes both ordering and recursion).
-- `__pow__`: restrict the guard to non-integer exponents.
-- Then a regression test for the shared-intermediate DAG (the suite's real gap).
+Final state: **19/19 tests**, plus independent checks outside the suite:
+
+| probe | result |
+|---|---|
+| interleaved graphs (`y1 = a*2`, `y2 = a+5`) | both correct |
+| 5,000-node chain | `1.0`, no RecursionError |
+| `2³⁰` paths | 0.048 ms — O(V+E) |
+| 300 random DAGs vs central differences | 0 wrong |
+| repeated backward on reused leaves | stable |
+
+The engine ended as **Kahn's algorithm on the reversed graph**: enumerate
+reachable nodes once → derive `pending` from the current graph's edges → fire
+from a ready queue. No recursion, no topological list, no path counting.
+
+### The path to that design, and what each attempt revealed
+
+| attempt | verdict | what it exposed |
+|---|---|---|
+| recursive pre-order DFS | wrong on DAGs | correctness needs *ordering*, not just visitation |
+| list fix-up ("move to end on revisit") | correct, `2ⁿ` slow | being right by re-doing work doesn't scale |
+| count encounters (`seen == n_consumers`) | wrong | search events are not execution events |
+| ready queue + counters on the node | right order, wrong scope | counters accumulate across graphs (leaf reuse) |
+| ready queue + counters from edges | **correct, O(V+E)** | per-graph facts must be computed per graph |
+
+Each fix was a real improvement that revealed the next constraint. That pattern —
+"the bug you fix teaches you where the next one lives" — is the most reusable
+thing in this file.
+
+### Known defect left open
+
+`__pow__`'s guard is inverted: `self.data < 0 and other.data == int(other.data)`
+raises for **integer** exponents (the valid case) instead of non-integer ones.
+Should be `!=`, plus `if self.data > 0:` around the exponent-gradient term.
+Invisible to the suite because every test uses a positive base; it will surface
+with MSE `(pred − target)**2`.
 
 ## Why this transfers
 

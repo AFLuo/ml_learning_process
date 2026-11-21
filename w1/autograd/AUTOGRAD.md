@@ -432,3 +432,7 @@ So the two-part answer to "how does autograd handle vectorization": the graph
 moves to per-op granularity, and each node's rule becomes a VJP that is itself a
 batched tensor op. The chain rule is unchanged — it just composes shape-preserving
 functions instead of scalar multiplications.
+
+> **Continued in Day 2:** `w1/tensor/MATH.md` derives the same thing formally —
+> Jacobians, the adjoint identity `⟨ȳ, Jẋ⟩ = ⟨Jᵀȳ, ẋ⟩`, and why each rule in the
+> table above is the unique map satisfying it.

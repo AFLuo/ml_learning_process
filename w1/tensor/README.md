@@ -37,6 +37,10 @@ reduction (broadcast back).
 
 Full table with notes: [../autograd/AUTOGRAD.md](../autograd/AUTOGRAD.md) Appendix A.
 
+The formal version — Jacobians, adjoints, and why the transpose is *forced* rather
+than conventional — is in [MATH.md](MATH.md). Read it before writing the backward
+rules if "VJP" still feels like a recipe.
+
 ## Three traps
 
 1. **Broadcasting is undone by summing**, not by ignoring. `(4,3) + (3,)` gives

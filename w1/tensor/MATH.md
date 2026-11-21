@@ -1,177 +1,221 @@
 # The mathematics of scalar → tensor autograd
 
-Day 1's engine differentiates functions `R → R`. Day 2's differentiates
-`Rⁿ → Rᵐ`. This note is the formal version of that step: what the derivative
-*becomes*, and why every backward rule you're about to write is forced.
+Day 1's engine differentiates functions $f : \mathbb{R} \to \mathbb{R}$. Day 2's
+differentiates $f : \mathbb{R}^n \to \mathbb{R}^m$. This note is the formal version
+of that step: what the derivative *becomes*, and why every backward rule you are
+about to write is forced rather than chosen.
 
 ## 1. The setting
 
-Every node is a vector (a grid of reals); the loss is always a single number:
+Every node is a vector (a rectangular grid of reals); the loss is always a single
+number:
 
-```
-L = ℓ(…)  ∈ R,        nodes v ∈ R^{n₁ × … × n_k}
-```
+$$
+L = \ell(\dots) \in \mathbb{R},
+\qquad
+v \in \mathbb{R}^{n_1 \times \dots \times n_k}
+$$
 
-So composition still gives `f: R^N → R`, where `N` is the total element count.
-Scalars are the special case `N = 1`.
+So composition still gives $f : \mathbb{R}^N \to \mathbb{R}$, where $N$ is the total
+element count. Scalars are the special case $N = 1$.
 
 ## 2. The derivative is promoted from a number to a matrix
 
-For one op `y = f(x)` with `x ∈ Rⁿ`, `y ∈ Rᵐ`:
+For one op $y = f(x)$ with $x \in \mathbb{R}^n$, $y \in \mathbb{R}^m$:
 
-```
-J = ∂y/∂x ∈ R^{m×n},    J_ij = ∂y_i / ∂x_j
-```
+$$
+J = \frac{\partial y}{\partial x} \in \mathbb{R}^{m \times n},
+\qquad
+J_{ij} = \frac{\partial y_i}{\partial x_j}
+$$
 
 The chain rule becomes matrix multiplication:
 
-```
-z = g(y),  y = f(x)   ⟹   ∂z/∂x = (∂z/∂y)(∂y/∂x) = J_g · J_f
-```
+$$
+z = g(y), \;\; y = f(x)
+\quad \Longrightarrow \quad
+\frac{\partial z}{\partial x}
+= \frac{\partial z}{\partial y} \, \frac{\partial y}{\partial x}
+= J_g \, J_f
+$$
 
-For scalars `m = n = 1` and this is ordinary multiplication. **Same theorem, one
-rank up.** That's the entire conceptual delta — the rest is bookkeeping about
-which contraction to perform.
+For scalars $m = n = 1$ and this is ordinary multiplication. **Same theorem, one
+rank up.** That is the entire conceptual delta — everything else is bookkeeping
+about which contraction to perform.
 
 ## 3. What the backward pass computes: the adjoint, not the Jacobian
 
-Define the **cotangent** of a node: `v̄ = ∂L/∂v`, always shaped like `v`. For an op
-`y = f(x)`:
+Define the **cotangent** of a node as $\bar{v} = \partial L / \partial v$, always
+shaped like $v$. For an op $y = f(x)$:
 
-```
-x̄ = Jᵀ ȳ                              (VJP)
-```
+$$
+\boxed{\;\bar{x} = J^{\top} \bar{y}\;}
+\tag{VJP}
+$$
 
 Proof, one line:
 
-```
-∂L/∂x_i = Σ_j (∂y_j/∂x_i)(∂L/∂y_j) = (Jᵀ ȳ)_i
-```
+$$
+\frac{\partial L}{\partial x_i}
+= \sum_j \frac{\partial y_j}{\partial x_i} \frac{\partial L}{\partial y_j}
+= \left( J^{\top} \bar{y} \right)_i
+$$
 
 So backward applies the **transpose** of the local Jacobian to the incoming
-cotangent. The Jacobian itself is never formed — for a `(4096 → 16384)` layer it
-would be 67M entries, while the VJP is one matmul.
+cotangent. The Jacobian itself is never formed: for a $4096 \to 16384$ layer it
+would be $67$M entries, while the VJP is a single matrix–vector product.
 
-The forward-mode mirror image is the **JVP**, `ẏ = J ẋ`, which propagates tangent
-vectors forward. Reverse mode gives VJPs; that's all "backprop" means.
+The forward-mode mirror image is the **JVP**,
+
+$$
+\dot{y} = J \, \dot{x}
+$$
+
+which propagates tangent vectors forward. Reverse mode produces VJPs; that is all
+"backprop" means.
 
 ## 4. Why it is a transpose: the inner-product identity
 
-With `⟨·,·⟩` the Euclidean (or Frobenius) inner product, the adjoint of a linear
-map `A` is the unique `Aᵀ` satisfying, for all `ẋ`:
+With $\langle \cdot, \cdot \rangle$ the Euclidean (or Frobenius) inner product, the
+adjoint of a linear map $A$ is the unique $A^{\top}$ satisfying, for every $\dot{x}$,
 
-```
-⟨ȳ, A ẋ⟩ = ⟨Aᵀ ȳ, ẋ⟩
-```
+$$
+\left\langle \bar{y},\, A \dot{x} \right\rangle
+= \left\langle A^{\top} \bar{y},\, \dot{x} \right\rangle
+\tag{adjoint}
+$$
 
-Every backward rule you will write is the unique map satisfying this identity.
+Every backward rule in the table below is the unique map satisfying this identity.
 And because transposition reverses composition,
 
-```
-(J₁ J₂)ᵀ = J₂ᵀ J₁ᵀ
-```
+$$
+(J_1 J_2)^{\top} = J_2^{\top} J_1^{\top}
+$$
 
-the sweep runs in **reverse** order. Day 1's topological requirement and Day 2's
-ordering requirement are both shadows of this one identity.
+the sweep must run in **reverse** order. Day 1's topological requirement and Day 2's
+firing order are two shadows of this one algebraic fact.
 
-## 5. The rules fall out as adjoints of specific linear maps
+## 5. The rules are adjoints of specific linear maps
 
-| forward map | linear in | its adjoint | appears as |
+| forward map | linear in | adjoint | appears as |
 |---|---|---|---|
-| `x ↦ f(x)`, elementwise | `x` locally | `ȳ ↦ f'(x) ⊙ ȳ` | diagonal `J` |
-| `x ↦ (x, x, …, x)` replication | `x` | `(v₁,…,v_B) ↦ Σ_b v_b` | **broadcast grads sum** |
-| `x ↦ 1ᵀx` sum | `x` | `u ↦ u·1` | **reduction grads broadcast** |
-| `W ↦ XW` | `W` | `Ȳ ↦ Xᵀ Ȳ` | `dW = Xᵀ dY` |
-| `X ↦ XW` | `X` | `Ȳ ↦ Ȳ Wᵀ` | `dX = dY Wᵀ` |
-| `x ↦ xᵀ` transpose | `x` | `Ȳ ↦ Ȳᵀ` | permutation matrix |
-| `x ↦ softmax(x)` | — | `ȳ ↦ y ⊙ (ȳ − ⟨y, ȳ⟩1)` | dense `J = diag(y) − yyᵀ` |
+| $x \mapsto f(x)$, elementwise | $x$ locally | $\bar{y} \mapsto f'(x) \odot \bar{y}$ | diagonal $J$ |
+| $x \mapsto (x, \dots, x)$, replicate $B$ times | $x$ | $(v_1, \dots, v_B) \mapsto \sum_b v_b$ | **broadcast grads sum** |
+| $x \mapsto \mathbf{1}^{\top} x$, sum | $x$ | $u \mapsto u \mathbf{1}$ | **reduction grads broadcast** |
+| $W \mapsto XW$, $X$ fixed | $W$ | $\bar{Y} \mapsto X^{\top} \bar{Y}$ | $dW = X^{\top} dY$ |
+| $X \mapsto XW$, $W$ fixed | $X$ | $\bar{Y} \mapsto \bar{Y} W^{\top}$ | $dX = dY \, W^{\top}$ |
+| $x \mapsto x^{\top}$, transpose | $x$ | $\bar{Y} \mapsto \bar{Y}^{\top}$ | permutation matrix |
+| $x \mapsto \operatorname{softmax}(x)$ | — locally | $\bar{y} \mapsto y \odot \left(\bar{y} - \langle y, \bar{y}\rangle \mathbf{1}\right)$ | dense $J = \operatorname{diag}(y) - y y^{\top}$ |
 
-The matmul row, verified with the identity:
+The matmul row, verified with the adjoint identity:
 
-```
-⟨Ȳ, X dW⟩_F = tr(Ȳᵀ X dW) = tr((XᵀȲ)ᵀ dW) = ⟨XᵀȲ, dW⟩_F      ∎
-```
+$$
+\langle \bar{Y}, X\, dW \rangle_F
+= \operatorname{tr}\!\left( \bar{Y}^{\top} X \, dW \right)
+= \operatorname{tr}\!\left( (X^{\top}\bar{Y})^{\top} dW \right)
+= \langle X^{\top}\bar{Y}, dW \rangle_F
+\qquad \blacksquare
+$$
 
-That is why `dW = Xᵀ dY` and not `X dY` — the transpose isn't a convention, it's the
-adjoint. If you're ever unsure which side to transpose, write the inner product.
+That is why it is $dW = X^{\top} dY$ and not $dW = X\, dY$: the transpose is not a
+convention, it is the adjoint. When in doubt, write the inner product and the
+answer is forced.
 
-## 6. Why shapes differ, and why `grad` matches `data`
+## 6. Why shapes differ, and why the cotangent matches the node
 
-Broadcast and reduction are maps `Rⁿ → Rᵐ` with `m ≠ n`, so `J` is rectangular
-and `Jᵀ` maps `Rᵐ → Rⁿ` — **back to the input's shape**. That's the origin of the
-invariant you're enforcing in the tests:
+Broadcast and reduction are maps $\mathbb{R}^n \to \mathbb{R}^m$ with $m \neq n$,
+so $J$ is rectangular and $J^{\top} : \mathbb{R}^m \to \mathbb{R}^n$ — **back to the
+input's shape**. Hence the invariant enforced in the Day 2 tests:
 
-```
-grad(v) has the shape of data(v)   for every node v
-```
+$$
+\operatorname{shape}(\bar{v}) = \operatorname{shape}(v)
+\qquad \text{for every node } v
+$$
 
-Formally, `v̄` lives in the cotangent space of `v`, identified with `R^{shape(v)}`
-by the inner product. A gradient whose shape doesn't match is not "slightly off" —
-it is the wrong element of the wrong space.
+Formally, $\bar{v}$ lives in the cotangent space of $v$, identified with
+$\mathbb{R}^{\operatorname{shape}(v)}$ through the inner product. A gradient whose
+shape differs is not "slightly off": it is an element of the wrong space.
 
 ## 7. Batch dimensions are a product structure
 
-A batch is `B` independent copies, so the Jacobian is block-diagonal along the
-batch axis, and the gradient w.r.t. a *shared* parameter is the sum of the per-
-example gradients. That's the same fact as row 2 of §5: the batch index is a
-coordinate you sum out. Hence `db = dY.sum(axis=0)` for a broadcast bias — not a
-convention but the adjoint of replication.
+A batch is $B$ independent copies, so the Jacobian is block-diagonal along the
+batch axis, and the gradient with respect to a *shared* parameter is the sum of the
+per-example gradients:
+
+$$
+\frac{\partial L}{\partial W} = \sum_{b=1}^{B} \frac{\partial L_b}{\partial W}
+$$
+
+This is row 2 of §5 again: the batch index is a summed-out coordinate. Hence
+$db = \sum_b dY_b$ for a broadcast bias — an adjoint, not a convention.
 
 ## 8. Cost, in the same language
 
 | object | size | formed? |
 |---|---|---|
-| Jacobian `J` | `m·n` | never |
-| VJP result `Jᵀȳ` | `n` | always — one per node |
-| full gradient, `N` params | `N` | ~2–3 forward passes |
+| Jacobian $J$ | $m \cdot n$ | never |
+| VJP result $J^{\top}\bar{y}$ | $n$ | one per node |
+| full gradient over $N$ parameters | $N$ | $\sim 2$–$3$ forward passes |
 
-Reverse mode's cost is independent of `N` because it computes one VJP per node and
-composes them; forward mode would need a JVP per input direction. Same reason as
-Day 1's §6, restated with matrices.
+Reverse mode's cost is independent of $N$ because it computes one VJP per node and
+composes them; forward mode would need one JVP per input direction.
 
 ## 9. What stays exactly true
 
 | scalar engine | tensor engine |
 |---|---|
-| local derivative `f'(x)` | local Jacobian `J` |
-| multiply by `ȳ` | apply `Jᵀ` |
+| local derivative $f'(x)$ | local Jacobian $J$ |
+| multiply by $\bar{y}$ | apply $J^{\top}$ |
 | add over paths | add cotangents (same shape) |
-| reverse topological order | identical — because transposition reverses composition |
-| `grad` is `∂L/∂v` | identical — a cotangent, not a function of the op |
+| reverse topological order | identical — transposition reverses composition |
+| $\bar{v} = \partial L / \partial v$ | identical — a cotangent, not a property of the op |
 
-Nothing conceptual is added on Day 2. The scalar engine is the `1×1` case; the
-tensor engine is the same algorithm with `Jᵀ` in place of a scalar factor.
+Nothing conceptual is added on Day 2. The scalar engine is the $1 \times 1$ case of
+the tensor engine.
 
 ## 10. Exercises
 
-**E1.** Derive `dX = dY Wᵀ` from the inner-product identity, without writing indices.
+**E1.** Derive $dX = dY \, W^{\top}$ from the inner-product identity, without
+writing indices.
+
 <details><summary>answer</summary>
 
-`⟨Ȳ, dX W⟩_F = tr(Ȳᵀ dX W) = tr(W Ȳᵀ dX) = ⟨Ȳ Wᵀ, dX⟩_F`. Hence the adjoint sends
-`Ȳ ↦ Ȳ Wᵀ`.
+$$
+\langle \bar{Y}, dX \, W \rangle_F
+= \operatorname{tr}\!\left( \bar{Y}^{\top} dX \, W \right)
+= \operatorname{tr}\!\left( W \bar{Y}^{\top} dX \right)
+= \langle \bar{Y} W^{\top}, dX \rangle_F
+$$
+
+so the adjoint sends $\bar{Y} \mapsto \bar{Y} W^{\top}$.
 </details>
 
-**E2.** `X` is `(4,3)`, `b` is `(3,)`, `y = (X + b).sum()`. What is `db`, and which
-adjoint produces it?
+**E2.** $X \in \mathbb{R}^{4 \times 3}$, $b \in \mathbb{R}^{3}$, and
+$y = \sum (X + b)$. What is $db$, and which adjoint produces it?
+
 <details><summary>answer</summary>
 
-`db = (4,4,4)` — the sum of the four rows. The replication `x ↦ (x,x,x,x)` has
-adjoint "sum the copies"; the batch is the replicated coordinate.
+$db = (4, 4, 4) \in \mathbb{R}^3$ — the sum of the four rows. The replication
+$x \mapsto (x, x, x, x)$ has adjoint "sum the copies"; the batch is the replicated
+coordinate.
 </details>
 
-**E3.** Why is `softmax`'s Jacobian dense while `relu`'s is diagonal?
+**E3.** Why is the softmax Jacobian dense while relu's is diagonal?
+
 <details><summary>answer</summary>
 
-`relu` acts elementwise, so `∂y_i/∂x_j = 0` for `i ≠ j` — diagonal. `softmax`
-normalises across the axis, so every output depends on every input:
-`∂y_i/∂x_j = y_i(δ_ij − y_j)` — dense (rank-deficient, but dense).
+relu acts elementwise, so $\partial y_i / \partial x_j = 0$ for $i \neq j$ —
+diagonal. softmax normalises across an axis, so every output depends on every input:
+$\partial y_i / \partial x_j = y_i (\delta_{ij} - y_j)$ — dense (and rank-deficient,
+but dense).
 </details>
 
-**E4.** If `J` is `m×n`, why does the VJP cost the same order as the forward pass
-even when `m·n ≫ n`?
+**E4.** If $J \in \mathbb{R}^{m \times n}$, why does the VJP cost the same order as
+the forward pass even when $mn \gg n$?
+
 <details><summary>answer</summary>
 
-Because it never forms `J`: it applies the op's adjoint once, e.g. one matmul
-`dY Wᵀ` of the same FLOP count as `XW`. Materialising `J` would cost `m·n` memory
-and time.
+Because $J$ is never formed: the backward applies the op's adjoint once, e.g. a
+single product $dY \, W^{\top}$ with the same FLOP count as $XW$. Materialising $J$
+would cost $mn$ memory and time.
 </details>

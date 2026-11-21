@@ -43,7 +43,7 @@ rules if "VJP" still feels like a recipe.
 
 ## Three traps
 
-1. **Broadcasting is undone by summing**, not by ignoring. `(4,3) + (3,)` gives
+1. **Broadcasting is undone by summing**, not by ignoring. $(4,3) + (3,)$ gives
    the bias a gradient summed over the batch. A helper like `unbroadcast(g, shape)`
    — sum leading axes, then sum axes where the target dim is 1, `keepdims=True` —
    keeps the rest of the code short and consistent.
@@ -65,7 +65,7 @@ rules if "VJP" still feels like a recipe.
 ## Checks only you can answer
 
 1. Why is `dW = X.T @ dY` and not `X @ dY`? (Write the shapes.)
-2. `X` is `(4,3)`, `b` is `(3,)`. Why is `db` the *sum* of `dY` rows?
+2. `X` is $(4,3)$, `b` is $(3,)$. Why is `db` the *sum* of `dY` rows?
 3. A reduction removes an axis. What must the backward do to put it back?
 4. Why does the sweep need no changes at all when nodes hold arrays?
 

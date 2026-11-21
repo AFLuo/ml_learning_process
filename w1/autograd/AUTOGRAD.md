@@ -19,14 +19,14 @@ summing over paths. That's the whole algorithm.
 ## 1. The problem
 
 You write `loss = cross_entropy(softmax(model(x)), y)` — hundreds of ops and, in
-a real model, millions of parameters. You need `∂loss/∂θ` for every parameter θ.
+a real model, millions of parameters. You need $\partial \text{loss}/\partial \theta$ for every parameter $\theta$.
 
 Three ways to get derivatives:
 
 | Method | How | Cost | Problem |
 |---|---|---|---|
 | symbolic | manipulate the expression algebraically | explodes | expression blowup, no loops/branches |
-| numeric | `(f(x+ε) − f(x−ε)) / 2ε` | `2n` evaluations | too slow for `n = 10⁶`; rounding noise |
+| numeric | $\big(f(x+\varepsilon) - f(x-\varepsilon)\big)/2\varepsilon$ | $2n$ evaluations | too slow for $n = 10^6$; rounding noise |
 | **automatic** | apply the chain rule to the program itself | ~2–3× one forward | what every framework does |
 
 The insight: a program is already a composition of functions, so it already
@@ -35,7 +35,7 @@ structure while it runs, then walk it backwards.
 
 ## 2. Derivative = sensitivity
 
-Treat `∂y/∂a` as: *if I nudge `a` up by a tiny amount, how much does `y` move?*
+Treat $\partial y/\partial a$ as: *if I nudge $a$ up by a tiny amount, how much does $y$ move?*
 Notation convenience only — this picture is what makes the chain rule obvious.
 
 ```
@@ -52,11 +52,11 @@ y = a * b,  a = 2, b = 3
 ∂y/∂a = ∂y/∂g · ∂g/∂a
 ```
 
-Sensitivities multiply along a path. `y = (a + b) * c`: the path `a → s → y` has
-`∂s/∂a = 1` and `∂y/∂s = c`, so `∂y/∂a = c`.
+Sensitivities multiply along a path. $y = (a + b) * c$: the path $a \to s \to y$ has
+$\partial s/\partial a = 1$ and $\partial y/\partial s = c$, so $\partial y/\partial a = c$.
 
-**Many paths.** If `a` reaches `y` along several routes, the sensitivities
-*add* — a small nudge in `a` travels along every route simultaneously and the
+**Many paths.** If $a$ reaches $y$ along several routes, the sensitivities
+*add* — a small nudge in $a$ travels along every route simultaneously and the
 effects pile up:
 
 ```
@@ -65,8 +65,8 @@ y = a*b + a        path 1: a → (a*b) → y      ∂y/∂a = b
                    total: ∂y/∂a = b + 1
 ```
 
-> **The theorem the entire algorithm rests on.** For any value `v` in the graph,
-> `∂L/∂v` = sum over all paths `v → L` of the product of local derivatives
+> **The theorem the entire algorithm rests on.** For any value $v$ in the graph,
+> $\partial L/\partial v$ = sum over all paths $v \to L$ of the product of local derivatives
 > along that path.
 
 The backward pass computes this sum without enumerating paths — it's a
@@ -83,7 +83,7 @@ c ─────────────┘
 
 - **Node** = a value (`data`) plus its gradient (`grad`, starts at 0).
 - **Edge** = a primitive op with a known local derivative.
-- **DAG, not a tree, not a cycle.** A value can feed several ops (`a` appears
+- **DAG, not a tree, not a cycle.** A value can feed several ops ($a$ appears
   twice above). Immutability is what guarantees acyclicity: since every op
   returns a *new* value and never mutates, no node can become its own ancestor.
 
@@ -116,21 +116,21 @@ Those two lines, plus an ordering, are autograd.
 
 ### Worked example, by hand
 
-`y = (a + b) * c` with `a=1, b=2, c=3`:
+$y = (a + b) * c$ with $a=1, b=2, c=3$:
 
 | step | node | op | incoming grad | computes | result |
 |---|---|---|---|---|---|
 | 0 | `y` | — | — | seed | `1.0` |
-| 1 | `y` | `s*c` | 1.0 | `∂y/∂s = c = 3` → `s += 3` | |
-| | | | | `∂y/∂c = s = 3` → `c += 3` | `c.grad=3` |
-| 2 | `s` | `a+b` | 3.0 | `∂s/∂a = 1` → `a += 3` | `a.grad=3` |
-| | | | | `∂s/∂b = 1` → `b += 3` | `b.grad=3` |
+| 1 | `y` | `s*c` | 1.0 | $\partial y/\partial s = c = 3$ → `s += 3` | |
+| | | | | $\partial y/\partial c = s = 3$ → `c += 3` | `c.grad=3` |
+| 2 | `s` | `a+b` | 3.0 | $\partial s/\partial a = 1$ → `a += 3` | `a.grad=3` |
+| | | | | $\partial s/\partial b = 1$ → `b += 3` | `b.grad=3` |
 
-Check by hand: `y = (1+2)*3 = 9`, `∂y/∂a = c = 3` ✓, `∂y/∂c = a+b = 3` ✓.
+Check by hand: $y = (1+2)*3 = 9$, $\partial y/\partial a = c = 3$ ✓, $\partial y/\partial c = a+b = 3$ ✓.
 
 ### Worked example with a shared node
 
-`y = a*b + a` with `a=2, b=3` (the case your tests hammer):
+$y = a*b + a$ with $a=2, b=3$ (the case your tests hammer):
 
 ```
 y.grad = 1
@@ -139,25 +139,25 @@ y.grad = 1
        b.grad += a*1 = 2
 ```
 
-`∂y/∂a = b + 1 = 4`, `∂y/∂b = a = 2` ✓. Note `a` received contributions from two
+$\partial y/\partial a = b + 1 = 4$, $\partial y/\partial b = a = 2$ ✓. Note $a$ received contributions from two
 different ops — had either used `=` instead of `+=`, one path would vanish and
 the gradient would be quietly wrong.
 
 ## 6. Why reverse mode, specifically
 
-Let `f: Rⁿ → R` (n parameters, one loss), and let a forward pass cost `C`.
+Let $f: \mathbb{R}^n \to \mathbb{R}$ ($n$ parameters, one loss), and let a forward pass cost $C$.
 
 | method | passes needed | cost |
 |---|---|---|
-| numeric | `2n` forward | `2nC` |
-| forward-mode AD | `n` (one per input) | `nC` |
-| **reverse-mode AD** | 2 (forward + backward) | `≈ 2–3C` |
+| numeric | $2n$ forward | $2nC$ |
+| forward-mode AD | $n$ (one per input) | $nC$ |
+| **reverse-mode AD** | 2 (forward + backward) | $\approx 2\text{–}3C$ |
 
-Reverse mode's cost is **independent of n**. That's the entire reason deep
+Reverse mode's cost is **independent of $n$**. That's the entire reason deep
 learning is feasible: a million parameters cost the same as one backward sweep.
 
 Symmetry: forward mode is cheap when *outputs* are few and inputs many; reverse
-mode when inputs are many and outputs few. Training is `Rᵐ → R`, so it's reverse.
+mode when inputs are many and outputs few. Training is $\mathbb{R}^m \to \mathbb{R}$, so it's reverse.
 
 ## 7. Topological order, and why recursion bites
 
@@ -206,8 +206,8 @@ Your test suite compares analytic gradients to central finite differences:
 numeric ≈ ( f(a + ε) − f(a − ε) ) / 2ε
 ```
 
-Two competing errors: truncation (`O(ε²)`, wants small ε) and floating-point
-cancellation (`O(ε₀/ε)`, wants large ε). They cross near `ε ≈ 10⁻⁶` for float64,
+Two competing errors: truncation ($\mathcal{O}(\varepsilon^2)$, wants small $\varepsilon$) and floating-point
+cancellation ($\mathcal{O}(\varepsilon_0/\varepsilon)$, wants large $\varepsilon$). They cross near $\varepsilon \approx 10^{-6}$ for float64,
 which is why the tests use that and a tolerance of `1e-4`.
 
 This is a *property test*: it needs no reference implementation, so it works for
@@ -220,16 +220,16 @@ Everything above holds; only the local derivative changes shape. (Appendix A has
 the full treatment — Day 2+ material, safe to skip for now.)
 
 For a tensor op, the local derivative is a Jacobian, and backward computes
-`vᵀJ` — a **vector-Jacobian product** (VJP) — not the full Jacobian. The VJP is
+$v^\top J$ — a **vector-Jacobian product** (VJP) — not the full Jacobian. The VJP is
 exactly the `_backward` closure, generalized:
 
 | op | VJP anyone can write by hand |
 |---|---|
-| elementwise `y = f(x)` | Jacobian is diagonal → `dx = f'(x) * dy`, no matmul |
-| `Y = XW` | `dX = dY Wᵀ`, `dW = Xᵀ dY` |
-| broadcast `Y = X + b` | `db = dY.sum(dim=0)` — sum over the broadcast axes |
-| `softmax` | dense Jacobian `∂yᵢ/∂xⱼ = yᵢ(δᵢⱼ − yⱼ)`, computed as `y*(dy − (dy·y).sum())` |
-| `relu` | `dx = dy * (x > 0)` |
+| elementwise $y = f(x)$ | Jacobian is diagonal → $dx = dy * f'(x)$, no matmul |
+| $Y = XW$ | $dX = dY\,W^\top$, $dW = X^\top dY$ |
+| broadcast $Y = X + b$ | `db = dY.sum(dim=0)` — sum over the broadcast axes |
+| `softmax` | dense Jacobian $\partial y_i/\partial x_j = y_i(\delta_{ij} - y_j)$, computed as `y*(dy − (dy·y).sum())` |
+| `relu` | $dx = dy * (x > 0)$ |
 
 This is why frameworks don't autodiff tensor ops from scratch: each backend
 kernel ships a hand-derived VJP. Your scalar engine is the same design at size 1.
@@ -262,52 +262,52 @@ kernel ships a hand-derived VJP. Your scalar engine is the same design at size 1
 
 ## 13. Exercises (answers hidden — try first)
 
-**E1.** By hand: `y = (a*b)/(a+b)`, `a=2, b=6`. Find `∂y/∂a` and `∂y/∂b`.
+**E1.** By hand: $y = (a*b)/(a+b)$, $a=2, b=6$. Find $\partial y/\partial a$ and $\partial y/\partial b$.
 <details><summary>answer</summary>
 
-`y = 12/8 = 1.5`. `∂y/∂a = b²/(a+b)² = 36/64 = 0.5625`.
-`∂y/∂b = a²/(a+b)² = 4/64 = 0.0625`.
-(Quotient rule; or note `y = 1/(1/a + 1/b)`.)
+$y = 12/8 = 1.5$. $\partial y/\partial a = b^2/(a+b)^2 = 36/64 = 0.5625$.
+$\partial y/\partial b = a^2/(a+b)^2 = 4/64 = 0.0625$.
+(Quotient rule; or note $y = 1/(1/a + 1/b)$.)
 </details>
 
-**E2.** In `y = (a + b)*(a − b)`, how many paths from `a` to `y`, and what's
-`∂y/∂a`?
+**E2.** In $y = (a + b)*(a - b)$, how many paths from $a$ to $y$, and what's
+$\partial y/\partial a$?
 <details><summary>answer</summary>
 
-Two paths (through the `+` and through the `-`). `∂y/∂a = (a−b) + (a+b) = 2a`.
-Sanity check: `y = a² − b²`, so `∂y/∂a = 2a` ✓.
+Two paths (through the `+` and through the `-`). $\partial y/\partial a = (a - b) + (a + b) = 2a$.
+Sanity check: $y = a^2 - b^2$, so $\partial y/\partial a = 2a$ ✓.
 </details>
 
-**E3.** You call `backward()` twice on `y = a*b` without zeroing. What is
-`a.grad` after the second call (a=2, b=3)?
+**E3.** You call `backward()` twice on $y = a*b$ without zeroing. What is
+`a.grad` after the second call ($a=2, b=3$)?
 <details><summary>answer</summary>
 
-`6` — the second pass adds `b` again onto the existing `3`. This is why the
+`6` — the second pass adds $b$ again onto the existing `3`. This is why the
 repeatability test exists, and why real training scripts zero every step.
 </details>
 
-**E4.** A model has 10⁶ parameters. Roughly how many forward passes does numeric
+**E4.** A model has $10^6$ parameters. Roughly how many forward passes does numeric
 differentiation need, and what does reverse mode need?
 <details><summary>answer</summary>
 
-`2×10⁶` forward evaluations versus ~1 forward + 1 backward (≈2–3 forward-costs
-total). That ratio — 10⁶ to 3 — is why autodiff exists.
+$2\times 10^6$ forward evaluations versus ~1 forward + 1 backward (≈2–3 forward-costs
+total). That ratio — $10^6$ to 3 — is why autodiff exists.
 </details>
 
 **E5.** Why can `relu'(0)` be 0, 1, or 0.5 and still be "correct"?
 <details><summary>answer</summary>
 
-0 is a non-differentiable point; any value in the subdifferential `[0,1]` is a
+0 is a non-differentiable point; any value in the subdifferential $[0,1]$ is a
 valid subgradient. Frameworks pick 0 for convenience. The tests pin 0 so the
 behaviour is unambiguous.
 </details>
 
-**E6.** `y = exp(log(x))`. Compute `∂y/∂x` two ways — through the chain and
+**E6.** $y = \exp(\log(x))$. Compute $\partial y/\partial x$ two ways — through the chain and
 directly. Why do they agree?
 <details><summary>answer</summary>
 
-Chain: `∂y/∂log = exp(log x) = x`; `∂log/∂x = 1/x`; product `= 1`.
-Directly: `y = x`, so `∂y/∂x = 1` ✓. The chain rule is exact here — no
+Chain: $\partial y/\partial \log = \exp(\log x) = x$; $\partial \log/\partial x = 1/x$; product $= 1$.
+Directly: $y = x$, so $\partial y/\partial x = 1$ ✓. The chain rule is exact here — no
 approximation involved; it's the same function.
 </details>
 
@@ -339,7 +339,7 @@ transcription of the derivative table.
 
 ## A.1 The wrong mental model first
 
-If a node held a vector and you made **one node per element**, a `(512, 4096)`
+If a node held a vector and you made **one node per element**, a $(512, 4096)$
 activation would add 2M nodes per op. A big model's forward pass would build
 billions of nodes and perform billions of scalar `_backward` calls. Correct, and
 catastrophically slow — the graph itself becomes the bottleneck, not the math.
@@ -350,7 +350,7 @@ catastrophically slow — the graph itself becomes the bottleneck, not the math.
 |---|---|---|
 | node holds | a float | a whole array |
 | node granularity | per *value* | per *op* |
-| graph size | O(#values) | O(#ops) |
+| graph size | $\mathcal{O}(\#\text{values})$ | $\mathcal{O}(\#\text{ops})$ |
 | local derivative | a number | a VJP rule (a function) |
 | per-node grad | scalar | array of the node's shape |
 | topo sort, `+=`, zeroing | — | **identical** |
@@ -361,11 +361,11 @@ or 4 million. Graph length tracks how many ops you wrote, not tensor size.
 
 ## A.3 Jacobian → VJP
 
-For `y = f(x)` the local derivative is a Jacobian `J[i,j] = ∂yᵢ/∂xⱼ`. For
-`(4096 → 16384)` that is 67M entries *per op* — never materialized.
+For $y = f(x)$ the local derivative is a Jacobian $J[i,j] = \partial y_i/\partial x_j$. For
+$(4096 \to 16384)$ that is 67M entries *per op* — never materialized.
 
-You never need `J`. You need: given the incoming gradient `v = ∂L/∂y` (shape of
-`y`), produce `∂L/∂x = Jᵀv` (shape of `x`). That is a **vector-Jacobian product**,
+You never need $J$. You need: given the incoming gradient $v = \partial L/\partial y$ (shape of
+$y$), produce $\partial L/\partial x = J^\top v$ (shape of $x$). That is a **vector-Jacobian product**,
 and it is always shape-preserving:
 
 ```
@@ -373,7 +373,7 @@ vjp: (grad_out, saved_inputs) -> grad_in
 ```
 
 Each op's `_backward` becomes "call the VJP rule and accumulate". The scalar case
-is the special case where every shape is `()` and `Jᵀv` is just `local × v`.
+is the special case where every shape is `()` and $J^\top v$ is just `local × v`.
 
 **Reverse mode computes VJPs. Forward mode computes JVPs** — same idea transposed,
 better when inputs are few and outputs many (the opposite of training).
@@ -382,11 +382,11 @@ better when inputs are few and outputs many (the opposite of training).
 
 | forward | VJP | note |
 |---|---|---|
-| `y = f(x)` elementwise | `dx = dy * f'(x)` | Jacobian diagonal → no matmul |
-| `y = x + b` (b broadcast) | `dx = dy`, `db = dy.sum(0)` | **undo the broadcast by summing** |
-| `Y = X W` | `dX = dY Wᵀ`, `dW = Xᵀ dY` | the transpose *is* the VJP of matmul |
-| `y = softmax(x)` | `dx = y * (dy − (dy·y).sum(-1, keepdim))` | dense Jacobian, computed in O(n) |
-| `y = relu(x)` | `dx = dy * (x > 0)` | save `x`, not `y` |
+| $y = f(x)$ elementwise | $dx = dy * f'(x)$ | Jacobian diagonal → no matmul |
+| $y = x + b$ (b broadcast) | $dx = dy$, `db = dy.sum(0)` | **undo the broadcast by summing** |
+| $Y = X W$ | $dX = dY\,W^\top$, $dW = X^\top dY$ | the transpose *is* the VJP of matmul |
+| `y = softmax(x)` | `dx = y * (dy − (dy·y).sum(-1, keepdim))` | dense Jacobian, computed in $\mathcal{O}(n)$ |
+| `y = relu(x)` | $dx = dy * (x > 0)$ | save `x`, not `y` |
 | `y = x.T`, reshape | `dy.T`, inverse reshape | view ops are free in both directions |
 | `y = x.sum()` | `dx = broadcast(dy)` | VJP of a reduction is a broadcast |
 | `y = W[idx]` (embedding) | `dW[idx] += dy` | **scatter-add**, not a sum |
@@ -434,5 +434,5 @@ batched tensor op. The chain rule is unchanged — it just composes shape-preser
 functions instead of scalar multiplications.
 
 > **Continued in Day 2:** `w1/tensor/MATH.md` derives the same thing formally —
-> Jacobians, the adjoint identity `⟨ȳ, Jẋ⟩ = ⟨Jᵀȳ, ẋ⟩`, and why each rule in the
+> Jacobians, the adjoint identity $\langle \bar{y}, J\dot{x}\rangle = \langle J^\top \bar{y}, \dot{x}\rangle$, and why each rule in the
 > table above is the unique map satisfying it.

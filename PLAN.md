@@ -24,8 +24,8 @@ Skeleton → Math → Property → Claim) and the reading ladder already slotted
 the days below. The rule: read the delta, implement the delta, verify the delta.
 
 **Hardware.** Weeks 1–2: Apple Silicon MPS locally, everything is small.
-Week 3–4 kernels/serving/distributed: rent CUDA. RTX 4090 ≈ $0.40–0.80/hr,
-A100 40GB ≈ $1.50–2.50/hr. Budget ~$40–80 for the month; use spot + stop
+Week 3–4 kernels/serving/distributed: rent CUDA. RTX 4090 ≈ \$0.40–0.80/hr,
+A100 40GB ≈ \$1.50–2.50/hr. Budget ~\$40–80 for the month; use spot + stop
 instances religiously.
 
 ---
@@ -62,7 +62,7 @@ Artifacts: `w2/attention/`, `w2/gpt/`, `w2/tokenizer/`
 
 | Day | Build | You should be able to say |
 |---|---|---|
-| 15 | KV cache + incremental decoding; measure tokens/s vs naive rerun | "Decoding is O(n²) without a cache" |
+| 15 | KV cache + incremental decoding; measure tokens/s vs naive rerun | "Decoding is $\mathcal{O}(n^2)$ without a cache" |
 | 16 | Attention memory/compute accounting; tiled (Flash-style) attention in PyTorch; compare to `SDPA` | "Attention is memory-bound; tiling fixes bandwidth" |
 | 17 | int8 quantization: affine per-tensor vs per-channel; measure error + speed | "Quantization is a rounding problem with a scale to tune" |
 | 18 | Profile it: `torch.profiler`, kernel breakdown, peak memory; find the real bottleneck | "I can name the top-3 kernels by time" |

@@ -18,7 +18,7 @@ knowing.
 2. **First draft:** `__init__` with `grad`, `children`, `op` as *local*
    variables.
 3. **Second draft:** all thirteen methods implemented, tests went 1 → 11 → 12.
-4. **Found the real bug by probing**, not by testing: `y = (x+1) + x` gave 3.0 or
+4. **Found the real bug by probing**, not by testing: $y = (x+1) + x$ gave 3.0 or
    4.0 depending on set iteration order, truth 2.0.
 
 ---
@@ -83,7 +83,7 @@ if self.data <= 0:
 ```
 
 **The reasoning behind it:** correct insight, wrong scope. The derivative of
-`aˣ` with respect to *the exponent* needs `ln a`, so `a > 0`. But that
+$a^x$ with respect to *the exponent* needs $\ln a$, so $a > 0$. But that
 restriction belongs to one term, not to the whole operation.
 
 **What it broke:** `(-2) ** 3` and `0 ** 2` both raise, though both are real and
@@ -113,10 +113,10 @@ Two independent defects:
 
 **Why it went unnoticed for so long:** every multi-path test in the suite shares
 *leaves*, and a leaf's `_backward` is `lambda: None` — firing it early or twice is
-a no-op. The bug needed a shared **intermediate**. `y = (x+1) + x` was the first
+a no-op. The bug needed a shared **intermediate**. $y = (x+1) + x$ was the first
 graph in the session with that shape.
 
-**Evidence, `x = a+b`, truth `∂L/∂a = 2`:**
+**Evidence, $x = a+b$, truth $\partial L/\partial a = 2$:**
 
 | traversal | `x._backward` fired | `a.grad` |
 |---|---|---|
@@ -149,7 +149,7 @@ unusual graphs, not a state you reach when the suite goes green.
 - **Asked for the derivation before implementing.** The doc request was the
   difference between typing a tutorial and owning the algorithm.
 - **Wrote the reasoning into comments.** The "four things to record" comment and
-  the `∂L/∂self = ∂L/∂y · ∂y/∂self` annotations are correct and are why the later
+  the $\partial L/\partial\text{self} = \partial L/\partial y \cdot \partial y/\partial\text{self}$ annotations are correct and are why the later
   conceptual questions could be answered precisely instead of vaguely.
 - **Interrogated the failure mode: "efficiency or correctness?"** That question is
   what turned a vague "something's off" into a demonstrated order-dependence. It's
@@ -177,7 +177,7 @@ Final state: **19/19 tests**, plus independent checks outside the suite:
 |---|---|
 | interleaved graphs (`y1 = a*2`, `y2 = a+5`) | both correct |
 | 5,000-node chain | `1.0`, no RecursionError |
-| `2³⁰` paths | 0.048 ms — O(V+E) |
+| $2^{30}$ paths | 0.048 ms — $\mathcal{O}(V+E)$ |
 | 300 random DAGs vs central differences | 0 wrong |
 | repeated backward on reused leaves | stable |
 
@@ -190,10 +190,10 @@ from a ready queue. No recursion, no topological list, no path counting.
 | attempt | verdict | what it exposed |
 |---|---|---|
 | recursive pre-order DFS | wrong on DAGs | correctness needs *ordering*, not just visitation |
-| list fix-up ("move to end on revisit") | correct, `2ⁿ` slow | being right by re-doing work doesn't scale |
+| list fix-up ("move to end on revisit") | correct, $2^n$ slow | being right by re-doing work doesn't scale |
 | count encounters (`seen == n_consumers`) | wrong | search events are not execution events |
 | ready queue + counters on the node | right order, wrong scope | counters accumulate across graphs (leaf reuse) |
-| ready queue + counters from edges | **correct, O(V+E)** | per-graph facts must be computed per graph |
+| ready queue + counters from edges | **correct, $\mathcal{O}(V+E)$** | per-graph facts must be computed per graph |
 
 Each fix was a real improvement that revealed the next constraint. That pattern —
 "the bug you fix teaches you where the next one lives" — is the most reusable

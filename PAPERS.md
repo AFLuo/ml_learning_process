@@ -98,7 +98,7 @@ section is **"what the paper hid"**, filled from your own debugging pain.
 Reproductions die on things papers routinely omit. Check every one before you
 blame your code:
 
-- [ ] init: distribution, std, fan-in vs fan-out, scaled residual init (`1/√2N`)
+- [ ] init: distribution, std, fan-in vs fan-out, scaled residual init ($1/\sqrt{2N}$)
 - [ ] norm: pre- vs post-, which norm, `eps`
 - [ ] LR schedule: warmup steps, decay shape, peak LR
 - [ ] weight decay: which params excluded (norms, biases, embeddings?)

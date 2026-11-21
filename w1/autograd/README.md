@@ -24,16 +24,16 @@ is interesting:
 
 1. **The easy half** — local derivatives. For each op, `d(out)/d(in)`:
 
-   | op | `out` | `d(out)/d(a)` | `d(out)/d(b)` |
+   | op | $out$ | $\partial out/\partial a$ | $\partial out/\partial b$ |
    |---|---|---|---|
-   | `a + b` | `a + b` | `1` | `1` |
-   | `a - b` | `a - b` | `1` | `-1` |
-   | `a * b` | `a * b` | `b` | `a` |
-   | `a / b` | `a / b` | `1/b` | `-a/b²` |
-   | `a ** n` | `aⁿ` | `n·a^(n-1)` | — |
-   | `relu(a)` | `max(0,a)` | `1` if `a>0` else `0` | — |
-   | `exp(a)` | `eᵃ` | `eᵃ` | — |
-   | `log(a)` | `ln a` | `1/a` | — |
+   | $a + b$ | $a + b$ | $1$ | $1$ |
+   | $a - b$ | $a - b$ | $1$ | $-1$ |
+   | $a \, b$ | $ab$ | $b$ | $a$ |
+   | $a / b$ | $a/b$ | $1/b$ | $-a/b^{2}$ |
+   | $a^{n}$ | $a^{n}$ | $n\,a^{n-1}$ | — |
+   | $\operatorname{relu}(a)$ | $\max(0, a)$ | $\mathbf{1}[a > 0]$ | — |
+   | $\exp(a)$ | $e^{a}$ | $e^{a}$ | — |
+   | $\log(a)$ | $\ln a$ | $1/a$ | — |
 
 2. **The interesting half** — the chain rule over a graph. Each `Value` stores
    the values it was made from. `backward()` must visit nodes so that a node is
@@ -42,7 +42,12 @@ is interesting:
    because `test_deep_graph_no_recursion_limit` builds 1500 nodes.
 
 The one-liner that makes it click: a node's gradient is
-`sum over consumers of (consumer.grad × local derivative)`.
+
+$$
+\bar{n} = \sum_{\text{consumers } c} \frac{\partial c}{\partial n}\; \bar{c}
+$$
+
+where $\bar{c} = \partial L / \partial c$ is that consumer's own gradient.
 
 ## Hints, not solutions
 
@@ -56,7 +61,7 @@ The one-liner that makes it click: a node's gradient is
 
 ## Checks only you can answer
 
-1. Why does `a + a` give `a.grad == 2` while `a * 2` gives `2`?
+1. Why does $a + a$ give $\bar{a} = 2$ while $a \cdot 2$ gives $2$?
 2. Why must `backward()` zero the grads first, rather than just setting the
    output's grad to 1?
 3. In `test_deep_graph_no_recursion_limit`, what exactly breaks if you use

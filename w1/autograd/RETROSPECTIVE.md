@@ -120,9 +120,9 @@ graph in the session with that shape.
 
 | traversal | `x._backward` fired | `a.grad` |
 |---|---|---|
-| tree (`2*x + 1`) | 1 | 2.0 ✓ |
+| tree ($2x + 1$) | 1 | 2.0 ✓ |
 | DAG, enter `x` first | 2 (premature) | 3.0 ✗ |
-| DAG, enter `x+1` first | 2 (duplicate) | 4.0 ✗ |
+| DAG, enter $x+1$ first | 2 (duplicate) | 4.0 ✗ |
 | reverse topo | 1 | 2.0 ✓ |
 
 **Why recursion is the default trap:** tutorials demo trees. In a tree, pre-order
@@ -175,7 +175,7 @@ Final state: **19/19 tests**, plus independent checks outside the suite:
 
 | probe | result |
 |---|---|
-| interleaved graphs (`y1 = a*2`, `y2 = a+5`) | both correct |
+| interleaved graphs ($y_1 = 2a$, $y_2 = a + 5$) | both correct |
 | 5,000-node chain | `1.0`, no RecursionError |
 | $2^{30}$ paths | 0.048 ms — $\mathcal{O}(V+E)$ |
 | 300 random DAGs vs central differences | 0 wrong |

@@ -38,19 +38,24 @@ structure while it runs, then walk it backwards.
 Treat $\partial y/\partial a$ as: *if I nudge $a$ up by a tiny amount, how much does $y$ move?*
 Notation convenience only — this picture is what makes the chain rule obvious.
 
-```
-y = a * b,  a = 2, b = 3
-∂y/∂a = b = 3    →  nudge a by 0.001, y moves by 0.003
-∂y/∂b = a = 2
-```
+$$
+y = ab, \qquad a = 2,\; b = 3
+\qquad\Longrightarrow\qquad
+\frac{\partial y}{\partial a} = b = 3,
+\quad
+\frac{\partial y}{\partial b} = a = 2
+$$
+
+Nudging $a$ up by $0.001$ moves $y$ by $0.003$: the derivative read as sensitivity.
 
 ## 3. The chain rule, and why graphs have many paths
 
-**Single path.** `y = f(g(a))`:
+**Single path.** $y = f(g(a))$:
 
-```
-∂y/∂a = ∂y/∂g · ∂g/∂a
-```
+$$
+\frac{\partial y}{\partial a}
+= \frac{\partial y}{\partial g} \cdot \frac{\partial g}{\partial a}
+$$
 
 Sensitivities multiply along a path. $y = (a + b) * c$: the path $a \to s \to y$ has
 $\partial s/\partial a = 1$ and $\partial y/\partial s = c$, so $\partial y/\partial a = c$.
@@ -59,11 +64,15 @@ $\partial s/\partial a = 1$ and $\partial y/\partial s = c$, so $\partial y/\par
 *add* — a small nudge in $a$ travels along every route simultaneously and the
 effects pile up:
 
-```
-y = a*b + a        path 1: a → (a*b) → y      ∂y/∂a = b
-                   path 2: a ─────────→ y      ∂y/∂a = 1
-                   total: ∂y/∂a = b + 1
-```
+For $y = ab + a$, the value $a$ reaches $y$ twice:
+
+$$
+\begin{aligned}
+\text{path } 1:\quad a &\to (ab) \to y &\Longrightarrow\quad \frac{\partial y}{\partial a} &= b \\[2pt]
+\text{path } 2:\quad a &\to y &\Longrightarrow\quad \frac{\partial y}{\partial a} &= 1 \\[2pt]
+\text{total}:\quad & & \frac{\partial y}{\partial a} &= b + 1
+\end{aligned}
+$$
 
 > **The theorem the entire algorithm rests on.** For any value $v$ in the graph,
 > $\partial L/\partial v$ = sum over all paths $v \to L$ of the product of local derivatives
@@ -91,7 +100,7 @@ Two things each op must record for backward to work:
 
 1. **who it consumed** — `_children = (self, other)`
 2. **how to push gradient back** — a function computing
-   `child.grad += local_derivative × out.grad` for each child
+   $\bar{c} \mathrel{+}= \left(\partial c/\partial n\right)\bar{n}$ for each child $c$
 
 ## 5. The backward pass
 
@@ -161,7 +170,7 @@ mode when inputs are many and outputs few. Training is $\mathbb{R}^m \to \mathbb
 
 ## 7. Topological order, and why recursion bites
 
-For `c.grad += local · node.grad` to be correct, `node.grad` must be **final** —
+For $\bar{c} \mathrel{+}= (\partial c/\partial n)\,\bar{n}$ to be correct, $\bar{n}$ must be **final** —
 every downstream path already added. That's exactly "children first", i.e. a
 reverse topological order of the DAG.
 
@@ -202,9 +211,10 @@ Gradients are *accumulators*, not storage. Two consequences:
 
 Your test suite compares analytic gradients to central finite differences:
 
-```
-numeric ≈ ( f(a + ε) − f(a − ε) ) / 2ε
-```
+$$
+\text{numeric} \;\approx\;
+\frac{f(a + \varepsilon) - f(a - \varepsilon)}{2\varepsilon}
+$$
 
 Two competing errors: truncation ($\mathcal{O}(\varepsilon^2)$, wants small $\varepsilon$) and floating-point
 cancellation ($\mathcal{O}(\varepsilon_0/\varepsilon)$, wants large $\varepsilon$). They cross near $\varepsilon \approx 10^{-6}$ for float64,
@@ -225,11 +235,11 @@ exactly the `_backward` closure, generalized:
 
 | op | VJP anyone can write by hand |
 |---|---|
-| elementwise $y = f(x)$ | Jacobian is diagonal → $dx = dy * f'(x)$, no matmul |
-| $Y = XW$ | $dX = dY\,W^\top$, $dW = X^\top dY$ |
-| broadcast $Y = X + b$ | `db = dY.sum(dim=0)` — sum over the broadcast axes |
-| `softmax` | dense Jacobian $\partial y_i/\partial x_j = y_i(\delta_{ij} - y_j)$, computed as `y*(dy − (dy·y).sum())` |
-| `relu` | $dx = dy * (x > 0)$ |
+| elementwise $y = f(x)$ | Jacobian is diagonal: $dx = dy \odot f'(x)$, no matmul |
+| $Y = XW$ | $dX = dY\,W^\top$, $\;dW = X^\top dY$ |
+| broadcast $Y = X + b$ | $db = \sum_{\text{batch}} dY$ — sum over the broadcast axes |
+| $y = \operatorname{softmax}(x)$ | dense Jacobian $\partial y_i/\partial x_j = y_i(\delta_{ij} - y_j)$, applied as $dx = y \odot (dy - (dy \cdot y)\mathbf{1})$ |
+| $y = \operatorname{relu}(x)$ | $dx = dy \odot \mathbf{1}[x > 0]$ |
 
 This is why frameworks don't autodiff tensor ops from scratch: each backend
 kernel ships a hand-derived VJP. Your scalar engine is the same design at size 1.
@@ -238,7 +248,7 @@ kernel ships a hand-derived VJP. Your scalar engine is the same design at size 1
 
 | Trap | Symptom |
 |---|---|
-| `=` instead of `+=` | shared values get one path only; `a+a` gives 1 not 2 |
+| `=` instead of `+=` | shared values get one path only; $a + a$ gives $1$ not $2$ |
 | forgetting `_children` | that edge vanishes; grad is 0, no error |
 | zeroing only the output | stale grads double on a repeat call |
 | mutating `data` in an op | aliasing corrupts other nodes' history |
@@ -373,7 +383,8 @@ vjp: (grad_out, saved_inputs) -> grad_in
 ```
 
 Each op's `_backward` becomes "call the VJP rule and accumulate". The scalar case
-is the special case where every shape is `()` and $J^\top v$ is just `local × v`.
+is the special case where every shape is $()$ and $J^\top v$ is just
+$(\partial c/\partial n)\,v$.
 
 **Reverse mode computes VJPs. Forward mode computes JVPs** — same idea transposed,
 better when inputs are few and outputs many (the opposite of training).
@@ -382,14 +393,14 @@ better when inputs are few and outputs many (the opposite of training).
 
 | forward | VJP | note |
 |---|---|---|
-| $y = f(x)$ elementwise | $dx = dy * f'(x)$ | Jacobian diagonal → no matmul |
-| $y = x + b$ (b broadcast) | $dx = dy$, `db = dy.sum(0)` | **undo the broadcast by summing** |
-| $Y = X W$ | $dX = dY\,W^\top$, $dW = X^\top dY$ | the transpose *is* the VJP of matmul |
-| `y = softmax(x)` | `dx = y * (dy − (dy·y).sum(-1, keepdim))` | dense Jacobian, computed in $\mathcal{O}(n)$ |
-| `y = relu(x)` | $dx = dy * (x > 0)$ | save `x`, not `y` |
-| `y = x.T`, reshape | `dy.T`, inverse reshape | view ops are free in both directions |
-| `y = x.sum()` | `dx = broadcast(dy)` | VJP of a reduction is a broadcast |
-| `y = W[idx]` (embedding) | `dW[idx] += dy` | **scatter-add**, not a sum |
+| $y = f(x)$ elementwise | $dx = dy \odot f'(x)$ | Jacobian diagonal → no matmul |
+| $y = x + b$, $b$ broadcast | $dx = dy$, $\;db = \sum_{\text{batch}} dy$ | **undo the broadcast by summing** |
+| $Y = XW$ | $dX = dY\,W^\top$, $\;dW = X^\top dY$ | the transpose *is* the VJP of matmul |
+| $y = \operatorname{softmax}(x)$ | $dx = y \odot (dy - (dy \cdot y)\mathbf{1})$ | dense Jacobian, computed in $\mathcal{O}(n)$ |
+| $y = \operatorname{relu}(x)$ | $dx = dy \odot \mathbf{1}[x > 0]$ | save $x$, not $y$ |
+| $y = x^\top$, reshape | $dy^\top$, inverse reshape | view ops are free in both directions |
+| $y = \sum x$ | $dx = \operatorname{broadcast}(dy)$ | VJP of a reduction is a broadcast |
+| $y = W[\text{idx}]$ (embedding) | $dW[\text{idx}] \mathrel{+}= dy$ | **scatter-add**, not a sum |
 
 The last two rows are where shapes actually bite; they are inverses of each other
 (`sum` ↔ `broadcast`, `gather` ↔ scatter-add). Getting them wrong yields
@@ -417,7 +428,7 @@ class Tensor:                      # replaces Value
 
 **The invariant that keeps you sane:** every node's `grad` has the same shape as
 its `data`. A shape mismatch means a missing sum (undone broadcast) or a missing
-transpose. Assert it — it is the tensor analogue of `a + a == 2`.
+transpose. Assert it — it is the tensor analogue of $a + a = 2$.
 
 ## A.6 Why this matters for the infra half
 

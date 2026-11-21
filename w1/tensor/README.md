@@ -16,7 +16,7 @@ sweep itself doesn't change at all.
 |---|---|---|
 | node holds | float | ndarray |
 | per-node grad | float | ndarray, **same shape as data** |
-| local derivative | a number | a VJP rule: `grad_out → grad_in` |
+| local derivative | a number | a VJP rule: $dy \mapsto dx$ |
 | enumerate / `pending` / ready queue | ✓ | **copy it verbatim** |
 
 The one rule that catches most bugs: **`grad` always has the shape of `data`.** If
@@ -27,13 +27,16 @@ reduction (broadcast back).
 
 | forward | backward |
 |---|---|
-| `y = x + b` (b broadcasts) | `dx = dy`, `db = dy.sum(over broadcast axes)` |
-| `y = x * c` elementwise | `dx = c * dy` |
-| `Y = X @ W` | `dX = dY @ W.T`, `dW = X.T @ dY` |
-| `y = relu(x)` | `dx = dy * (x > 0)` |
-| `y = x.sum(axis)` | `dx = broadcast(dy, x.shape)` |
-| `y = x.T` | `dx = dy.T` |
-| `y = log(x)` | `dx = dy / x` |
+| $y = x + b$, $b$ broadcasts | $dx = dy$, $\;db = \sum_{\text{broadcast axes}} dy$ |
+| $y = x \odot c$, elementwise | $dx = c \odot dy$ |
+| $Y = XW$ | $dX = dY\,W^{\top}$, $\;dW = X^{\top} dY$ |
+| $y = \operatorname{relu}(x)$ | $dx = dy \odot \mathbf{1}[x > 0]$ |
+| $y = \sum_{\text{axis}} x$ | $dx = \operatorname{broadcast}(dy,\; x.\text{shape})$ |
+| $y = x^{\top}$ | $dx = dy^{\top}$ |
+| $y = \log x$ | $dx = dy / x$ |
+
+In numpy these are typed as `@`, `.T`, `.sum(axis=...)`; the table is the *rule*,
+the API is how you write it.
 
 Full table with notes: [../autograd/AUTOGRAD.md](../autograd/AUTOGRAD.md) Appendix A.
 
@@ -64,8 +67,9 @@ rules if "VJP" still feels like a recipe.
 
 ## Checks only you can answer
 
-1. Why is `dW = X.T @ dY` and not `X @ dY`? (Write the shapes.)
-2. `X` is $(4,3)$, `b` is $(3,)$. Why is `db` the *sum* of `dY` rows?
+1. Why is $dW = X^{\top} dY$ and not $dW = X\, dY$? (Write the shapes.)
+2. $X \in \mathbb{R}^{4 \times 3}$, $b \in \mathbb{R}^{3}$. Why is $db$ the *sum* of
+   the rows of $dY$?
 3. A reduction removes an axis. What must the backward do to put it back?
 4. Why does the sweep need no changes at all when nodes hold arrays?
 

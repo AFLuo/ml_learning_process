@@ -40,9 +40,10 @@ the API is how you write it.
 
 Full table with notes: [../autograd/AUTOGRAD.md](../autograd/AUTOGRAD.md) Appendix A.
 
-The formal version — Jacobians, adjoints, and why the transpose is *forced* rather
-than conventional — is in [MATH.md](MATH.md). Read it before writing the backward
-rules if "VJP" still feels like a recipe.
+The minimum theory — derivative as sensitivity, the single rule $g_x=J^{\top}g_y$,
+one worked example, and the shape invariant — is in [MATH.md](MATH.md). Seven short
+sections, no dual spaces, no naming history. Read it before writing the backward
+rules if the table above feels like a list of recipes.
 
 ## Three traps
 

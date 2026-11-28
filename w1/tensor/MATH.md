@@ -1,221 +1,102 @@
-# The mathematics of scalar → tensor autograd
+# Tensor autograd: the minimum
 
-Day 1's engine differentiates functions $f : \mathbb{R} \to \mathbb{R}$. Day 2's
-differentiates $f : \mathbb{R}^n \to \mathbb{R}^m$. This note is the formal version
-of that step: what the derivative *becomes*, and why every backward rule you are
-about to write is forced rather than chosen.
+Day 1 differentiated scalars. Day 2 does the same with arrays. Exactly two things
+change: the local derivative becomes a table (the **Jacobian**), and the chain rule
+becomes a matrix product. That is the whole delta.
 
-## 1. The setting
+## 1. Derivative = sensitivity
 
-Every node is a vector (a rectangular grid of reals); the loss is always a single
-number:
+For a scalar loss $L$ and an array $x$, the gradient $\partial L/\partial x$ is an
+array **of the same shape as $x$**: entry $j$ answers "if I nudge $x_j$, how much
+does $L$ move?"
 
-$$
-L = \ell(\dots) \in \mathbb{R},
-\qquad
-v \in \mathbb{R}^{n_1 \times \dots \times n_k}
-$$
+For one op $y=f(x)$ with $x\in\mathbb{R}^n$, $y\in\mathbb{R}^m$, the local
+derivative is the table of all pairwise partials:
 
-So composition still gives $f : \mathbb{R}^N \to \mathbb{R}$, where $N$ is the total
-element count. Scalars are the special case $N = 1$.
+$$J\in\mathbb{R}^{m\times n},\qquad J_{ij}=\frac{\partial y_i}{\partial x_j}$$
 
-## 2. The derivative is promoted from a number to a matrix
+Every entry is an ordinary one-variable derivative: freeze all other inputs,
+differentiate with respect to one.
 
-For one op $y = f(x)$ with $x \in \mathbb{R}^n$, $y \in \mathbb{R}^m$:
+## 2. The one rule the engine uses
 
-$$
-J = \frac{\partial y}{\partial x} \in \mathbb{R}^{m \times n},
-\qquad
-J_{ij} = \frac{\partial y_i}{\partial x_j}
-$$
+Backward receives $g_y=\partial L/\partial y$ (same shape as $y$) and must produce
+$g_x=\partial L/\partial x$ (same shape as $x$):
 
-The chain rule becomes matrix multiplication:
+$$g_x=J^{\top}g_y$$
 
-$$
-z = g(y), \;\; y = f(x)
-\quad \Longrightarrow \quad
-\frac{\partial z}{\partial x}
-= \frac{\partial z}{\partial y} \, \frac{\partial y}{\partial x}
-= J_g \, J_f
-$$
+Component by component:
 
-For scalars $m = n = 1$ and this is ordinary multiplication. **Same theorem, one
-rank up.** That is the entire conceptual delta — everything else is bookkeeping
-about which contraction to perform.
+$$(g_x)_j=\sum_i\frac{\partial y_i}{\partial x_j}\,(g_y)_i$$
 
-## 3. What the backward pass computes: the adjoint, not the Jacobian
+Read it as: **each input collects a weighted sum over all outputs**, and the weight
+is how much the loss cares about that output. The transpose is forced by shapes:
+$J^{\top}$ is $n\times m$, $g_y$ is $m$, so $g_x$ is $n$. There is nothing deeper to
+it than that.
 
-Define the **cotangent** of a node as $\bar{v} = \partial L / \partial v$, always
-shaped like $v$. For an op $y = f(x)$:
+## 3. Why $J$ is never built
 
-$$
-\boxed{\;\bar{x} = J^{\top} \bar{y}\;}
-\tag{VJP}
-$$
+$J$ has $m\cdot n$ entries. For a $4096\to16384$ layer that is about 67 million per
+op, and for the weights it is far worse. Nobody materialises it. Instead each op
+ships a closed form for $J^{\top}g_y$, which costs about the same as the forward pass:
 
-Proof, one line:
-
-$$
-\frac{\partial L}{\partial x_i}
-= \sum_j \frac{\partial y_j}{\partial x_i} \frac{\partial L}{\partial y_j}
-= \left( J^{\top} \bar{y} \right)_i
-$$
-
-So backward applies the **transpose** of the local Jacobian to the incoming
-cotangent. The Jacobian itself is never formed: for a $4096 \to 16384$ layer it
-would be $67$M entries, while the VJP is a single matrix–vector product.
-
-The forward-mode mirror image is the **JVP**,
-
-$$
-\dot{y} = J \, \dot{x}
-$$
-
-which propagates tangent vectors forward. Reverse mode produces VJPs; that is all
-"backprop" means.
-
-## 4. Why it is a transpose: the inner-product identity
-
-With $\langle \cdot, \cdot \rangle$ the Euclidean (or Frobenius) inner product, the
-adjoint of a linear map $A$ is the unique $A^{\top}$ satisfying, for every $\dot{x}$,
-
-$$
-\left\langle \bar{y},\, A \dot{x} \right\rangle
-= \left\langle A^{\top} \bar{y},\, \dot{x} \right\rangle
-\tag{adjoint}
-$$
-
-Every backward rule in the table below is the unique map satisfying this identity.
-And because transposition reverses composition,
-
-$$
-(J_1 J_2)^{\top} = J_2^{\top} J_1^{\top}
-$$
-
-the sweep must run in **reverse** order. Day 1's topological requirement and Day 2's
-firing order are two shadows of this one algebraic fact.
-
-## 5. The rules are adjoints of specific linear maps
-
-| forward map | linear in | adjoint | appears as |
-|---|---|---|---|
-| $x \mapsto f(x)$, elementwise | $x$ locally | $\bar{y} \mapsto f'(x) \odot \bar{y}$ | diagonal $J$ |
-| $x \mapsto (x, \dots, x)$, replicate $B$ times | $x$ | $(v_1, \dots, v_B) \mapsto \sum_b v_b$ | **broadcast grads sum** |
-| $x \mapsto \mathbf{1}^{\top} x$, sum | $x$ | $u \mapsto u \mathbf{1}$ | **reduction grads broadcast** |
-| $W \mapsto XW$, $X$ fixed | $W$ | $\bar{Y} \mapsto X^{\top} \bar{Y}$ | $dW = X^{\top} dY$ |
-| $X \mapsto XW$, $W$ fixed | $X$ | $\bar{Y} \mapsto \bar{Y} W^{\top}$ | $dX = dY \, W^{\top}$ |
-| $x \mapsto x^{\top}$, transpose | $x$ | $\bar{Y} \mapsto \bar{Y}^{\top}$ | permutation matrix |
-| $x \mapsto \operatorname{softmax}(x)$ | — locally | $\bar{y} \mapsto y \odot \left(\bar{y} - \langle y, \bar{y}\rangle \mathbf{1}\right)$ | dense $J = \operatorname{diag}(y) - y y^{\top}$ |
-
-The matmul row, verified with the adjoint identity:
-
-$$
-\langle \bar{Y}, X\, dW \rangle_F
-= \operatorname{tr}\!\left( \bar{Y}^{\top} X \, dW \right)
-= \operatorname{tr}\!\left( (X^{\top}\bar{Y})^{\top} dW \right)
-= \langle X^{\top}\bar{Y}, dW \rangle_F
-\qquad \blacksquare
-$$
-
-That is why it is $dW = X^{\top} dY$ and not $dW = X\, dY$: the transpose is not a
-convention, it is the adjoint. When in doubt, write the inner product and the
-answer is forced.
-
-## 6. Why shapes differ, and why the cotangent matches the node
-
-Broadcast and reduction are maps $\mathbb{R}^n \to \mathbb{R}^m$ with $m \neq n$,
-so $J$ is rectangular and $J^{\top} : \mathbb{R}^m \to \mathbb{R}^n$ — **back to the
-input's shape**. Hence the invariant enforced in the Day 2 tests:
-
-$$
-\operatorname{shape}(\bar{v}) = \operatorname{shape}(v)
-\qquad \text{for every node } v
-$$
-
-Formally, $\bar{v}$ lives in the cotangent space of $v$, identified with
-$\mathbb{R}^{\operatorname{shape}(v)}$ through the inner product. A gradient whose
-shape differs is not "slightly off": it is an element of the wrong space.
-
-## 7. Batch dimensions are a product structure
-
-A batch is $B$ independent copies, so the Jacobian is block-diagonal along the
-batch axis, and the gradient with respect to a *shared* parameter is the sum of the
-per-example gradients:
-
-$$
-\frac{\partial L}{\partial W} = \sum_{b=1}^{B} \frac{\partial L_b}{\partial W}
-$$
-
-This is row 2 of §5 again: the batch index is a summed-out coordinate. Hence
-$db = \sum_b dY_b$ for a broadcast bias — an adjoint, not a convention.
-
-## 8. Cost, in the same language
-
-| object | size | formed? |
+| op | forward | backward |
 |---|---|---|
-| Jacobian $J$ | $m \cdot n$ | never |
-| VJP result $J^{\top}\bar{y}$ | $n$ | one per node |
-| full gradient over $N$ parameters | $N$ | $\sim 2$–$3$ forward passes |
+| elementwise $y_i=f(x_i)$ | $y_i=f(x_i)$ | $g_x=g_y\odot f'(x)$ |
+| add, $b$ broadcast | $y=x+b$ | $g_x=g_y$, $g_b=\sum_{\text{batch}}g_y$ |
+| linear $Y=XW$ | $Y=XW$ | $g_X=g_Y\,W^{\top}$, $g_W=X^{\top}g_Y$ |
+| reduce $y=\sum_{\text{axis}}x$ | sum | $g_x=\mathrm{broadcast}(g_y,\ x.\mathrm{shape})$ |
+| transpose $y=x^{\top}$ | transpose | $g_x=g_y^{\top}$ |
+| relu $y=\max(0,x)$ | max | $g_x=g_y\odot\mathbf{1}[x>0]$ |
 
-Reverse mode's cost is independent of $N$ because it computes one VJP per node and
-composes them; forward mode would need one JVP per input direction.
+## 4. Worked example: $y=xW$
 
-## 9. What stays exactly true
+With $y_j=\sum_i x_i W_{ij}$, $x=(2,3)$, $W=\begin{pmatrix}1&2\\3&4\end{pmatrix}$, we
+get $y=(11,16)$.
 
-| scalar engine | tensor engine |
-|---|---|
-| local derivative $f'(x)$ | local Jacobian $J$ |
-| multiply by $\bar{y}$ | apply $J^{\top}$ |
-| add over paths | add cotangents (same shape) |
-| reverse topological order | identical — transposition reverses composition |
-| $\bar{v} = \partial L / \partial v$ | identical — a cotangent, not a property of the op |
+The local table is $J_{ji}=\partial y_j/\partial x_i=W_{ij}$, i.e. $J=W^{\top}$.
 
-Nothing conceptual is added on Day 2. The scalar engine is the $1 \times 1$ case of
-the tensor engine.
+**Case A, $L=y_1+y_2$**, so $g_y=(1,1)$:
 
-## 10. Exercises
+$$g_x=J^{\top}g_y=W g_y=\begin{pmatrix}1&2\\3&4\end{pmatrix}\begin{pmatrix}1\\1\end{pmatrix}=\begin{pmatrix}3\\7\end{pmatrix}$$
 
-**E1.** Derive $dX = dY \, W^{\top}$ from the inner-product identity, without
-writing indices.
+**Case B, $L=2y_1-y_2$**, so $g_y=(2,-1)$:
 
-<details><summary>answer</summary>
+$$g_x=W g_y=\begin{pmatrix}1&2\\3&4\end{pmatrix}\begin{pmatrix}2\\-1\end{pmatrix}=\begin{pmatrix}0\\2\end{pmatrix}$$
 
-$$
-\langle \bar{Y}, dX \, W \rangle_F
-= \operatorname{tr}\!\left( \bar{Y}^{\top} dX \, W \right)
-= \operatorname{tr}\!\left( W \bar{Y}^{\top} dX \right)
-= \langle \bar{Y} W^{\top}, dX \rangle_F
-$$
+Check the first component by hand: $2\cdot W_{11}+(-1)\cdot W_{12}=2\cdot 1-2=0$. ✓
 
-so the adjoint sends $\bar{Y} \mapsto \bar{Y} W^{\top}$.
-</details>
+**Weights of the same op:** $\partial L/\partial W_{ij}=x_i\,(g_y)_j$, so
 
-**E2.** $X \in \mathbb{R}^{4 \times 3}$, $b \in \mathbb{R}^{3}$, and
-$y = \sum (X + b)$. What is $db$, and which adjoint produces it?
+$$g_W=x^{\top}g_y=\begin{pmatrix}2\\3\end{pmatrix}\begin{pmatrix}2&-1\end{pmatrix}=\begin{pmatrix}4&-2\\6&-3\end{pmatrix}$$
 
-<details><summary>answer</summary>
+So a linear layer has exactly two rules: $g_X=g_Y W^{\top}$ and $g_W=X^{\top}g_Y$.
 
-$db = (4, 4, 4) \in \mathbb{R}^3$ — the sum of the four rows. The replication
-$x \mapsto (x, x, x, x)$ has adjoint "sum the copies"; the batch is the replicated
-coordinate.
-</details>
+## 5. The only invariant worth asserting
 
-**E3.** Why is the softmax Jacobian dense while relu's is diagonal?
+$$\mathrm{shape}(\text{grad})=\mathrm{shape}(\text{data})\quad\text{for every node}$$
 
-<details><summary>answer</summary>
+Two cases where it is easy to get wrong:
 
-relu acts elementwise, so $\partial y_i / \partial x_j = 0$ for $i \neq j$ —
-diagonal. softmax normalises across an axis, so every output depends on every input:
-$\partial y_i / \partial x_j = y_i (\delta_{ij} - y_j)$ — dense (and rank-deficient,
-but dense).
-</details>
+- **broadcast:** $X$ is $(4,3)$ and $b$ is $(3,)$, so $g_b$ must be summed over the
+  four rows and come out as $(3,)$;
+- **reduction:** $x.\text{sum}()$ returns a scalar, so $g_x$ must be broadcast back
+  to the shape of $x$.
 
-**E4.** If $J \in \mathbb{R}^{m \times n}$, why does the VJP cost the same order as
-the forward pass even when $mn \gg n$?
+A mismatch means a missing sum or a missing transpose. That single assert catches
+most bugs in a tensor engine.
 
-<details><summary>answer</summary>
+## 6. Five things to remember
 
-Because $J$ is never formed: the backward applies the op's adjoint once, e.g. a
-single product $dY \, W^{\top}$ with the same FLOP count as $XW$. Materialising $J$
-would cost $mn$ memory and time.
-</details>
+1. A derivative is a sensitivity: "nudge this, how much does the loss move".
+2. Chain rule: multiply sensitivities along a path, **add** across paths.
+3. The backward rule is $g_x=J^{\top}g_y$, with shapes forcing the transpose.
+4. Gradients accumulate, so zero them before each backward.
+5. Every gradient has the shape of its own tensor.
+
+## 7. Optional: the names
+
+Some texts call $g_x=J^{\top}g_y$ a "vector-Jacobian product" and $Jv$ a
+"Jacobian-vector product". The names describe which side the vector enters from;
+they do not change any computation. Nothing about dual spaces, tangents or
+cotangents is needed for this project.

@@ -36,7 +36,7 @@ instances religiously.
 |---|---|---|
 | 1 | Autograd by hand: `micrograd`-style `Value`, then a vectorized autograd over numpy | "A backward pass is a topological sort of a DAG" |
 | 2 | Port the engine to numpy `Tensor`: broadcast, matmul, reductions; VJP rules; gradcheck | "A local derivative is a VJP, and I can derive it" |
-| 3 | MLP with your own `Tensor` on real data (manual SGD) + identical PyTorch run; training-loop anatomy | "I know exactly what `.backward()` does" |
+| 3 | MLP with your own `Tensor` (two-moons data, manual SGD) + identical PyTorch run, losses must match | "I know exactly what `.backward()` does" |
 | 4 | `Conv2d` from scratch via `im2col` + matmul; verify vs `nn.Conv2d`; benchmark both | "Convolution is a matmul with a funny index map" |
 | 5 | LeNet → VGG on CIFAR-10; add BN, augmentation, dropout; ablate one at a time | "Regularization is an experiment, not a ritual" |
 | 6 | ResNet block from scratch (basic + bottleneck); train a small ResNet | "Residual = identity shortcut, and why it fixed depth" |

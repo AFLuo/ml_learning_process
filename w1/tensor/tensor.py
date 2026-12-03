@@ -46,7 +46,7 @@ class Tensor:
         if isinstance(data, np.ndarray):
             self.data = data
         else:
-            self.data = np.ndarray(np.float(data))
+            self.data = np.asarray(data, dtype=float)
         self.grad = np.zeros(self.data.shape)
         self.children = _children
         self.op = _op
@@ -59,10 +59,10 @@ class Tensor:
     # Tensor so every child is a node.
     def __add__(self, other):
         """Elementwise, with numpy broadcasting."""
-        other = other if isinstance(other, Tensor) else Tensor(np.float(other))
+        other = other if isinstance(other, Tensor) else Tensor(float(other))
         self.n_consumers += 1
         other.n_consumers += 1
-        out = Tensor(self.data + other.data, (self, other), op = "+")
+        out = Tensor(self.data + other.data, (self, other), "+")
         def _backward():
             # Jij = 1
             self.grad += unbroadcast(out.grad, self.data.shape)
@@ -75,10 +75,10 @@ class Tensor:
 
     def __sub__(self, other):
         # self - other
-        other = other if isinstance(other, Tensor) else Tensor(np.float(other))
+        other = other if isinstance(other, Tensor) else Tensor(float(other))
         self.n_consumers += 1
         other.n_consumers += 1
-        out = Tensor(self.data - other.data, (self, other), op = "-")
+        out = Tensor(self.data - other.data, (self, other), "-")
         def _backward():
             # Jij = 1 for self, -1 for other
             self.grad += unbroadcast(out.grad, self.data.shape)
@@ -88,10 +88,10 @@ class Tensor:
 
     def __rsub__(self, other):
         # other - self
-        other = other if isinstance(other, Tensor) else Tensor(np.float(other))
+        other = other if isinstance(other, Tensor) else Tensor(float(other))
         self.n_consumers += 1
         other.n_consumers += 1
-        out = Tensor(other.data - self.data, (self, other), op = "-")
+        out = Tensor(other.data - self.data, (self, other), "-")
         def _backward():
             # Jij = 1 for other, -1 for self
             self.grad += -unbroadcast(out.grad, self.data.shape)
@@ -103,10 +103,10 @@ class Tensor:
     def __mul__(self, other):
         """Elementwise (NOT matmul)."""
         # out[i, j] = self[i, j] * other[i, j]
-        other = other if isinstance(other, Tensor) else Tensor(np.float(other))
+        other = other if isinstance(other, Tensor) else Tensor(float(other))
         self.n_consumers += 1
         other.n_consumers += 1
-        out = Tensor(other.data * self.data, (self, other), op="*")
+        out = Tensor(other.data * self.data, (self, other), "*")
         def _backward():
             # self.Jij=other.data[i,j], other.Jij=self.data[i,j]
             self.grad += unbroadcast(out.grad * other.data, self.data.shape)
@@ -120,26 +120,26 @@ class Tensor:
 
     def __truediv__(self, other):
         # out[i, j] = self[i, j] / other[i, j]
-        other = other if isinstance(other, Tensor) else Tensor(np.float(other))
+        other = other if isinstance(other, Tensor) else Tensor(float(other))
         if np.any(other.data == 0):
             raise ValueError("Division by zero is not allowed.")
         self.n_consumers += 1
         other.n_consumers += 1
-        out = Tensor(self.data/other.data, (self, other), op="/")
+        out = Tensor(self.data/other.data, (self, other), "/")
         def _backward():
             self.grad += unbroadcast(out.grad/other.data, self.data.shape)
-            other.grad += unbroadcast(-out.grad * self.data/(self.data ** 2), other.data.shape)
+            other.grad += unbroadcast(-out.grad * self.data/(other.data ** 2), other.data.shape)
         out._backward = _backward
         return out
 
     def __rtruediv__(self, other):
         # out[i, j] = other[i, j] / self[i, j]
-        other = other if isinstance(other, Tensor) else Tensor(np.float(other))
+        other = other if isinstance(other, Tensor) else Tensor(float(other))
         if np.any(self.data == 0):
             raise ValueError("Division by zero is not allowed.")
         self.n_consumers += 1
         other.n_consumers += 1
-        out = Tensor(other.data/self.data, (self, other), op="/")
+        out = Tensor(other.data/self.data, (self, other), "/")
         def _backward():
             other.grad += unbroadcast(out.grad/self.data, other.data.shape)
             self.grad += unbroadcast(-out.grad * other.data/(self.data ** 2), self.data.shape)
@@ -148,8 +148,8 @@ class Tensor:
 
     def __matmul__(self, other):
         """(B, K) @ (K, N) -> (B, N)."""
-        other = other if isinstance(other, Tensor) else Tensor(np.float(other))
-        assert self.data.ndim == 2 and other.data.shape == 2(
+        other = other if isinstance(other, Tensor) else Tensor(float(other))
+        assert self.data.ndim == 2 and other.data.ndim == 2, (
             f"matmul expects 2-D tensors, got {self.data.shape} and {other.data.shape}"
         )
         out = Tensor(self.data @ other.data, (self, other), "@")
@@ -162,9 +162,9 @@ class Tensor:
     def __pow__(self, other):
         """Integer or float exponent, applied elementwise. See Appendix A."""
         # out[i, j] = self[i, j] ** other[i, j]
-        other = other if isinstance(other, Tensor) else Tensor(np.float(other))
-        if np.any((self.data < 0) * (other.data == 0)):
-            raise ValueError("Base must be no less than 0 for non-integer exponents.")
+        other = other if isinstance(other, Tensor) else Tensor(float(other))
+        if np.any((self.data < 0) & (other.data != np.floor(other.data))):
+            raise ValueError("Negative base requires an integer exponent.")
         # for self, it is power function, i.e., y=x^a
         self.n_consumers += 1
         other.n_consumers += 1
@@ -172,7 +172,13 @@ class Tensor:
         out = Tensor(self.data**other.data, (self, other), "**")
         def _backward():
             self.grad += unbroadcast((other.data * self.data ** (other.data-1))*out.grad, self.data.shape)
-            other.grad += unbroadcast((self.data**other.data * np.log(self.data)) * out.grad, other.data.shape)
+            # d/d(exponent) needs log(base), which exists only for base > 0;
+            # entries with base <= 0 contribute nothing to that term.
+            positive = self.data > 0
+            if np.any(positive):
+                log_base = np.zeros_like(self.data, dtype=float)
+                log_base[positive] = np.log(self.data[positive])
+                other.grad += unbroadcast((self.data**other.data * log_base) * out.grad, other.data.shape)
         out._backward = _backward
         return out
         
@@ -182,7 +188,7 @@ class Tensor:
         """max(0, x) elementwise; derivative 0 at exactly 0."""
         # for relu, when self.data>0, then dy/d(self)=1, otherwise dy/d(self)=0
         self.n_consumers += 1
-        out = Tensor(self.data[self.data>0],(self,),"relu")
+        out = Tensor(np.maximum(self.data, 0.0),(self,),"relu")
         def _backward():
             self.grad += (self.data > 0) * out.grad
         out._backward = _backward   
@@ -201,7 +207,7 @@ class Tensor:
 
     def log(self):
         # y = log(self) (natural base), therefore dy/d(self) = 1/self
-        if self.data <=0:
+        if np.any(self.data <= 0):
             raise ValueError("Logarithm requires positive input.")
         self.n_consumers += 1
         out = Tensor(np.log(self.data), (self,), "log")
@@ -212,20 +218,23 @@ class Tensor:
 
     def sum(self, axis=None):
         """Reduce to a scalar (axis=None) or along one axis. grad must broadcast back."""
-        out = Tensor(np.sum(self,axis=axis), (self,), "sum")
+        out = Tensor(self.data.sum(axis=axis), (self,), "sum")
         def _backward():
-            self.grad += np.broadcast_to(out.grad, self.data.shape)
+            g = out.grad
+            if axis is not None:
+                g = np.expand_dims(g, axis)
+            self.grad += np.broadcast_to(g, self.data.shape)
         out._backward = _backward
         return out
 
     @property
     def T(self):
         """Transpose (2-D only is fine)."""
-        assert self.data.ndim == 2(
+        assert self.data.ndim == 2, (
             f"transpose expects 2-D tensors, got {self.data.shape}"
         )
         self.n_consumers += 1
-        out = Tensor(out.data.T, (self,), "T")
+        out = Tensor(self.data.T, (self,), "T")
         def _backward():
             self.grad += out.grad.T
         out._backward = _backward

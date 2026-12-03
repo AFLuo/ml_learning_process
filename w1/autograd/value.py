@@ -154,7 +154,6 @@ class Value:
             raise ValueError("Base must be no less than 0 for non-integer exponents.")
         self.n_consumers += 1
         other.n_consumers += 1
-        # for most cases
         # dy/d(self) = other * self ** (other - 1), dy/d(other) = self ** other * log(self)
         
         out = Value(self.data**other.data, (self, other), "**")
@@ -172,7 +171,7 @@ class Value:
         self.n_consumers += 1
         out = Value(max(0,self.data),(self,),"relu")
         def _backward():
-            self.grad += (out.data > 0) * out.grad
+            self.grad += (self.data > 0) * out.grad
         out._backward = _backward   
         return out
 

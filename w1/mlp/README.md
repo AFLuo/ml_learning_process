@@ -1,5 +1,8 @@
 # Day 3 — train an MLP with your own Tensor engine
 
+> What an MLP actually is, formulated with the exact shapes used here:
+> [MLP_MATH.md](MLP_MATH.md). Read it before the four steps if the goal isn't clear.
+
 **Done when** this prints `PASS`:
 
 ```bash

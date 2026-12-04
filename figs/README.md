@@ -1,44 +1,52 @@
 # Figures
 
-Two renderings of the same Day 3 model — the $2 \to 16 \to 1$ MLP — so the
-toolchain choice can be made from real output rather than from documentation.
+Both renderings of the same Day 3 model — the $2 \to 16 \to 1$ MLP — kept side by
+side. **Output is PDF only.**
 
 ```bash
 bash figs/build.sh
+# -> figs/mlp_tikz.pdf    figs/mlp_mpl.pdf
 ```
 
 | | `mlp_tikz.tex` | `mlp_mpl.py` |
 |---|---|---|
 | source | ~60 lines of TikZ, manual coordinates | ~90 lines of Python, loops over `N_HIDDEN` |
-| output | `mlp_tikz.pdf`, `.svg` 59 KB, `.png` 300 dpi | `mlp_mpl.svg` 46 KB, `.png` 300 dpi |
-| text in SVG | outlines | outlines (`usetex`) |
+| output | `mlp_tikz.pdf` 60 KB, 183×225 pt | `mlp_mpl.pdf` 262 KB, 237×311 pt |
+| text in PDF | real text, selectable | real text, selectable (`usetex`) |
 | typography | LaTeX, Computer Modern | LaTeX via `usetex`, same font |
 | placement | exact, to the millimetre | data coordinates, visual tuning |
-| parameterising | `\foreach`, also fine | trivial: change `N_HIDDEN` and re-run |
-| dependencies | TeX Live + PyMuPDF | matplotlib + TeX + `dvipng` + `gs` + PyMuPDF |
+| parameterising | `\foreach` | change `N_HIDDEN`, re-run |
+| dependencies | TeX Live only | matplotlib + TeX + `dvipng` + `gs` |
 
-## Build notes — what actually works on this machine
+## PDF only — what that implies
 
-- **`lualatex` fails**: its font cache lives outside the sandbox. `pdflatex` works.
-- **`dvisvgm` from the DVI is not usable**: it needs `libgs` to process PostScript
-  specials, which is not installed; it silently drops every circle and line and
-  leaves only text.
-- **`dvisvgm --pdf` also fails**: PDF input needs Ghostscript support it can link
-  against, which is absent.
-- So the TikZ figure goes **`pdflatex` → PDF → PyMuPDF**, see `pdf2svg.py`.
-- **PyMuPDF's text mode is lossy here** — inter-word spacing collapses and labels
-  clip at the page edge. `text_as_path=True` fixes both, at the cost of labels
-  becoming outlines (not selectable).
-- matplotlib needs `MPLCONFIGDIR` pointing at a writable directory in this sandbox;
-  `build.sh` sets it.
+PDF cannot be inlined by Markdown previews (VS Code, GitHub, DSH show nothing for
+`![](figs/x.pdf)`), so reference it as a link, or include it from LaTeX:
+
+```markdown
+see [the MLP figure](figs/mlp_mpl.pdf)
+```
+
+```latex
+\includegraphics[width=0.6\textwidth]{figs/mlp_mpl.pdf}
+```
+
+The upside is that PDF keeps text as text, which the SVG route did not: both
+`usetex` and the TikZ toolchain here flattened labels into outlines.
+
+## Build notes for this machine
+
+- `lualatex` fails (font cache outside the sandbox); `pdflatex` works.
+- matplotlib needs `MPLCONFIGDIR` pointing at a writable directory; `build.sh`
+  sets it.
+- No `libgs` is installed, so DVI→SVG via `dvisvgm` drops every line and circle.
+  That is another reason the PDF path is the right one here.
 
 ## Choosing
 
-- **TikZ** — better line weights, exact placement, one source of truth with the
-  prose, no Python dependency. Cost: editing means editing LaTeX coordinates.
-- **matplotlib** — same fonts, but layout is code, so changing `N_HIDDEN` and
-  re-running is trivial; easier to prototype and to generate families of figures.
-  Cost: an extra dependency chain, and the same outline-only text.
+- **TikZ** — tighter line weights, exact placement, one language for text and figure.
+  Cost: coordinates are hand-edited.
+- **matplotlib** — layout is code, so changing the architecture and re-running is one
+  variable; better for families of figures (LeNet, VGG, Transformer widths).
 
-Both embed in Markdown as `![...](figs/mlp_tikz.svg)` and render in VS Code, GitHub,
-and DSH.
+Both are maintained; new figures may use either.

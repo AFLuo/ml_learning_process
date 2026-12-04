@@ -65,6 +65,5 @@ ax.set_aspect("equal")
 ax.axis("off")
 
 fig.tight_layout(pad=0.05)
-for ext in ("svg", "png"):
-    fig.savefig(HERE / f"mlp_mpl.{ext}", dpi=300, bbox_inches="tight", pad_inches=0.02)
-print("wrote mlp_mpl.svg and mlp_mpl.png")
+fig.savefig(HERE / "mlp_mpl.pdf", bbox_inches="tight", pad_inches=0.02)
+print("wrote mlp_mpl.pdf")

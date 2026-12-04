@@ -21,6 +21,20 @@ agree to $10^{-6}$.
 | `train_tensor.py` | **your job** — one TODO block inside the loop |
 | `train_torch.py` | the reference, complete. Read it when you disagree |
 | `compare.py` | the check |
+| `fig/mlp_tikz.tex` → `fig/mlp_tikz.pdf` | architecture figure, TikZ |
+
+## Figure
+
+The $2 \to 16 \to 1$ network, as a PDF in [fig/mlp_tikz.pdf](fig/mlp_tikz.pdf); the
+TikZ source sits next to it.
+
+```bash
+bash w1/mlp/fig/build.sh        # -> w1/mlp/fig/mlp_tikz.pdf
+```
+
+PDF only, so Markdown previews will not inline it — open the file, or use
+`\includegraphics{fig/mlp_tikz.pdf}` from LaTeX. Change `16` by editing the
+`\foreach` bound and the label together.
 
 ## What to implement
 

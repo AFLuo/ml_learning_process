@@ -4,6 +4,7 @@ Working repository for this machine's DSH workspace.
 
 ## Contents
 
+- [STATUS.md](STATUS.md) — handoff: where we are, decisions, how to work
 - [PLAN.md](PLAN.md) — 30-day implementation-first plan: CNN → Transformer → AI infra
 - [PAPERS.md](PAPERS.md) — read-to-implement protocol + reading ladder
 - [principle.md](principle.md) — architecture + loss design rules (why relu where, how wide, why this loss)

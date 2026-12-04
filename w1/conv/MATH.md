@@ -86,8 +86,7 @@ linear in $x$, in $w$ and in $b$, so it reuses the matmul rules exactly.
 ## 7. Cost, and why this is the "infra" day
 
 `cols` holds $N O_H O_W C k_h k_w$ numbers. For a $32\times3\times64\times64$ batch
-with 16 filters of $3\times3$ that is about $32 \cdot 64 \cdot 64 \cdot 3 \cdot 9
-\approx 3.5$M numbers — more memory than the input itself. Materialising patches is
+with 16 filters of $3\times3$ that is about $32\times64\times64\times3\times9\approx3.5\text{M}$ numbers — more memory than the input itself. Materialising patches is
 the price of turning convolution into GEMM. cuDNN avoids the copy with *implicit
 GEMM*: same arithmetic, patches generated on the fly inside the kernel. That is the
 gap the Day 4 benchmark measures.

@@ -1,0 +1,51 @@
+\documentclass[border=8pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning, calc}
+
+\begin{document}
+\begin{tikzpicture}[
+  neuron/.style={circle, draw=black!70, fill=blue!7, minimum size=4.2mm, inner sep=0pt},
+  outn/.style={neuron, fill=orange!18},
+  conn/.style={draw=black!35, line width=0.22pt},
+  lbl/.style={font=\small},
+  sub/.style={font=\footnotesize, text=black!70},
+  wtag/.style={font=\footnotesize, text=black!70, fill=white, inner sep=1.5pt},
+]
+
+  \def\dx{2.4}
+  \def\gap{0.40}
+
+  % hidden layer: 16 units
+  \foreach \j in {1,...,16}
+    \node[neuron] (h\j) at (\dx, {(\j-1)*\gap}) {};
+
+  % input: 2 features centred on the stack
+  \node[neuron] (i1) at (0, 2.80) {};
+  \node[neuron] (i2) at (0, 3.20) {};
+
+  % output: 1 logit
+  \node[outn] (o1) at (2*\dx, 3.00) {};
+
+  % dense connections
+  \foreach \i in {1,2}
+    \foreach \j in {1,...,16}
+      \draw[conn] (i\i) -- (h\j);
+  \foreach \j in {1,...,16}
+    \draw[conn] (h\j) -- (o1);
+
+  % labels
+  \node[lbl, above=2mm of i2] {$x\in\mathbb{R}^{2}$};
+  \node[lbl] at (\dx, 6.45) {$16$ units, $\operatorname{relu}$};
+  \node[lbl, above=2mm of o1] {$z\in\mathbb{R}$};
+
+  \node[sub, below=1mm of i1] {input};
+  \node[sub] at (\dx, -0.45) {hidden};
+  \node[sub, below=1mm of o1] {logit};
+
+  % weight tags, horizontal, on a white patch so the fan behind them is masked
+  \node[wtag] at (\dx/2, 3.0) {$W_1,\, b_1$};
+  \node[wtag] at (1.5*\dx, 3.0) {$W_2,\, b_2$};
+
+\end{tikzpicture}
+\end{document}

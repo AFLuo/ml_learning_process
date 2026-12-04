@@ -10,3 +10,10 @@ github_key.pub
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# LaTeX build artifacts (figs/)
+figs/*.aux
+figs/*.log
+figs/*.fls
+figs/*.fdb_latexmk
+figs/*.dvi

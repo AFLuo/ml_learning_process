@@ -60,7 +60,7 @@ and you now have a target to fill in.
 ### 3 · Math — one op at a time, smallest testable unit
 
 Never write the whole forward pass and then debug. `q @ k.transpose(-2,-1)` →
-test it → divide by `sqrt(d)` → test again → mask → test → softmax → test.
+test it → divide by $\sqrt{d}$ → test again → mask → test → softmax → test.
 Each step gets a 3-line check.
 
 ### 4 · Property tests — your real safety net

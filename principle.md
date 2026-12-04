@@ -21,7 +21,7 @@ $$L=\log\left(1+e^{-yz}\right)$$
 
 which is sigmoid + cross-entropy written so that it never evaluates $e^{z}$ for large
 $z$ and never takes $\log 0$. Putting a sigmoid in the layer and a `BCELoss` on top
-applies it twice: the loss saturates, gradients vanish, and `log(0)` appears.
+applies it twice: the loss saturates, gradients vanish, and $\log 0$ appears.
 
 If the output went through relu, every example with a negative logit would have
 gradient exactly $0$ — roughly half the data would stop teaching the model.
@@ -41,7 +41,7 @@ Two linear maps in a row collapse into one:
 
 $$(XW_1+b_1)W_2+b_2=X(W_1W_2)+(b_1W_2+b_2)=X\tilde W+\tilde b$$
 
-So the shape is `linear → nonlinear → linear → … → linear`, and the last one is bare.
+So the shape is $\text{linear} \to \text{nonlinear} \to \cdots \to \text{linear}$, and the last one is bare.
 Every other relu sits after an affine transform and before the next one.
 
 ## 3. Linear = mix, nonlinear = bend
@@ -65,7 +65,7 @@ There is no formula, but there are anchors.
 |---|---|---|
 | 2-D toy | 8–32 | boundary is simple; 4 underfits, 512 gains nothing on 200 points |
 | MLP on MNIST | 128–512 | 10 classes, 784 inputs |
-| CNN stages | 32 → 64 → 128 → 256 channels | double channels as spatial size halves, keeping FLOPs per stage roughly constant |
+| CNN stages | $32 \to 64 \to 128 \to 256$ channels | double channels as spatial size halves, keeping FLOPs per stage roughly constant |
 | Transformer | $d_{\text{model}}$ 512–4096, FFN $4\times$ | the 4× expansion is empirical and stuck |
 
 Two rules:

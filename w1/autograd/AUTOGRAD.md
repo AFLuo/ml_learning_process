@@ -253,7 +253,7 @@ kernel ships a hand-derived VJP. Your scalar engine is the same design at size 1
 | zeroing only the output | stale grads double on a repeat call |
 | mutating `data` in an op | aliasing corrupts other nodes' history |
 | `relu` on exact 0 | derivative convention; tests pin it to 0 |
-| `log(0)`, `exp(1e3)` | `-inf` / overflow; these are why log-softmax exists |
+| $\log 0$, $\exp(10^{3})$ | $-\infty$ / overflow; these are why log-softmax exists |
 | recursion | `RecursionError` at ~1000 depth, at backward time |
 
 ## 12. Map: which test pins which concept

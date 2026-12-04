@@ -51,6 +51,7 @@ def train(epochs=300, lr=0.3, width=16, seed=0, verbose=False):
         # 1. forward:   z1 = X_t @ W1 + b1
         #               h = z1.relu()
         #               logits = h @ W2 + b2
+        
         #
         # 2. loss:      loss = (1.0 + (t * logits * -1.0).exp()).log().sum() / N
         #               (no unary minus on Tensor, so multiply by -1.0)
@@ -61,11 +62,18 @@ def train(epochs=300, lr=0.3, width=16, seed=0, verbose=False):
         #                   leaf.data -= lr * leaf.grad
         #               (backward() zeroes grads itself — no manual zeroing)
         # ------------------------------------------------------------------
-        loss = None
-
-        if loss is None:
-            raise NotImplementedError("fill in the TODO block above")
-
+        # forward pass
+        z1 = X_t @ W1 + b1
+        h = z1.relu()
+        logits = h @ W2 + b2
+        # computing loss
+        loss = ((1 + (t*logits*(-1.0)).exp()).log()).sum() / N
+        # backward pass
+        loss.backward()
+        # update params
+        for leaf in leaves:
+            leaf.data -= lr * leaf.grad
+        
         losses.append(float(loss.data))
         if verbose and (epoch % 50 == 0 or epoch == epochs - 1):
             print(f"  epoch {epoch:3d}   loss {losses[-1]:.6f}")

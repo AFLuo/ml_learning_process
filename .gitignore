@@ -11,9 +11,9 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
-# LaTeX build artifacts (figs/)
-figs/*.aux
-figs/*.log
-figs/*.fls
-figs/*.fdb_latexmk
-figs/*.dvi
+# LaTeX build artifacts
+*.aux
+*.log
+*.fls
+*.fdb_latexmk
+*.dvi

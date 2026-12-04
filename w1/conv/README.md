@@ -17,18 +17,32 @@ $${\underbrace{\text{cols}}_{(N \cdot O_H O_W)\ \times\ (C k_h k_w)}} \; @ \; {\
 |---|---|
 | `conv.py` | **your job**: four functions |
 | `test_conv.py` | the contract, against `torch.nn.functional.conv2d` |
+| `MATH.md` | the definition, the index rules, the backward derivation |
 | `naive_conv2d` (in `conv.py`) | complete loop version, for shape checks |
 
-## What to implement
+## What each function takes and returns
 
-1. `im2col(x, kh, kw, stride, pad)` — `(N,C,H,W)` → `(N·OH·OW, C·kh·kw)`.
-   Row `(n, i, j)` is the patch at output position `(i, j)` of batch `n`, flattened
-   **channel first**, then kernel row, then kernel column.
-2. `col2im(cols, x_shape, kh, kw, stride, pad)` — the adjoint: scatter each row back
-   to its patch position and **sum** where patches overlap, then drop the padding.
-3. `conv2d_forward(x, w, b, stride, pad)` — build `cols`, flatten `w` to
-   `(C·kh·kw, O)`, matmul, add `b`, reshape back to `(N,O,OH,OW)`.
-4. `conv2d_backward(dy, x, w, b, stride, pad)` — return `(dx, dw, db)`.
+| function | input | returns | what it means |
+|---|---|---|---|
+| `im2col(x, kh, kw, stride, pad)` | `x (N,C,H,W)` | `cols (N·OH·OW, C·kh·kw)` | one **patch per row**, flattened channel-first, then kernel row, then kernel column |
+| `col2im(cols, x_shape, kh, kw, stride, pad)` | `cols (N·OH·OW, C·kh·kw)`, `x_shape = (N,C,H,W)` | `dx (N,C,H,W)` | scatter each patch back to where it came from, **summing** overlaps, then crop the padding |
+| `conv2d_forward(x, w, b, stride, pad)` | `x (N,C,H,W)`, `w (O,C,kh,kw)`, `b (O,)` | `y (N,O,OH,OW)` | im2col → matmul → add bias → reshape/transpose |
+| `conv2d_backward(dy, x, w, b, stride, pad)` | `dy` with the shape of `y` | `(dx, dw, db)` | same shapes as `x`, `w`, `b` |
+
+`kh`, `kw` are the **kernel's** height and width — they are not a target shape for
+`x`. `im2col` does not reshape `x`; it *extracts patches* from `x` and stacks them.
+The clearest way to see it is the $3\times3$, $k=2$ table in
+[MATH.md](MATH.md#3-im2col-patches-become-rows): a $3\times3$ image with a $2\times2$
+kernel becomes a $4\times4$ matrix of four patches.
+
+Read [MATH.md](MATH.md) before starting; it has the exact index rules.
+
+## Order to implement them
+
+1. `im2col` → `pytest w1/conv -q -k im2col` (2 tests)
+2. `col2im` → `-k col2im` (1 test)
+3. `conv2d_forward` → `-k "forward or naive"` (3 tests)
+4. `conv2d_backward` → `-k backward` (3 tests)
 
 ## Hints
 

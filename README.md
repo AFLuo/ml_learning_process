@@ -6,6 +6,7 @@ Working repository for this machine's DSH workspace.
 
 - [PLAN.md](PLAN.md) — 30-day implementation-first plan: CNN → Transformer → AI infra
 - [PAPERS.md](PAPERS.md) — read-to-implement protocol + reading ladder
+- [principle.md](principle.md) — architecture + loss design rules (why relu where, how wide, why this loss)
 - [MATH.md](MATH.md) — math question stubs, filled in on request
 
 ## Layout (grows as work happens)

@@ -59,10 +59,12 @@ Read [MATH.md](MATH.md) before starting; it has the exact index rules.
   padding removal.
 - Sanity check before the tests: `naive_conv2d` and your forward must agree exactly.
 
-## Stretch (only after the tests pass)
+## Benchmark
 
-Benchmark the two on a real size: `x (32,3,64,64)`, `w (16,3,3,3)`, stride 1, pad 1.
-The loop version will take seconds; the im2col version should be 10–100× faster.
-Write the numbers in `w1/conv/benchmarks.md` — this is the first time the plan asks
-you to measure rather than just implement, and it is exactly what cuDNN does
-internally ("implicit GEMM").
+Results for `x (32,3,64,64)`, `w (16,3,3,3)`, stride 1, pad 1: [benchmarks.md](benchmarks.md).
+Reproduce with `bash w1/conv/bench.py` (~30 s).
+
+The measured ordering is torch 2.1 ms < window-view + einsum 4.6 ms < im2col 74 ms
+< naive 4.0 s. The `im2col` number is dominated by its Python loop, not by the
+memory copy — [benchmarks.md](benchmarks.md) explains why, and why `einsum` beating
+it is the CPU echo of cuDNN's implicit GEMM.

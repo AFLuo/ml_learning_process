@@ -17,3 +17,6 @@ __pycache__/
 *.fls
 *.fdb_latexmk
 *.dvi
+
+# CIFAR-10 download (~170 MB), fetched by torchvision
+w1/cnn/data/

@@ -81,17 +81,28 @@ def conv2d_backward(dy, x, w, b, stride=1, pad=0):
 
     All three are needed: dx for the upstream layer, dw and db for the optimizer.
     """
+    N, C, H, W = x.shape
     O, _, kh, kw = w.shape
+    OH = (H + 2 * pad - kh) // stride + 1
+    OW = (W + 2 * pad - kw) // stride + 1
     dx = np.zeros_like(x)
     dw = np.zeros_like(w)
     db = np.zeros_like(b)
 
+    # (M, K) = (N*OH*OW, C*kh*kw), (K, O) = (C*kh*kw, O)
+    cols = im2col(x, kh, kw, stride=stride, pad=pad)
     # (M, O) = (N*OH*OW, O)
-    dy_flat =dy.transpose(0,2,3,1).reshape(-1, 0)
-    dcol = dy_flat @ w.reshape(O, -1).T  
-    dw = dcol.T @ dy_flat
+    dy_flat =dy.transpose(0,2,3,1).reshape(N * OH * OW, O)
+    # (M, O) @ (O, K) = (M, K)
+    dcols = dy_flat @ w.reshape(O, -1)
+    # (M, K).T * (M, O) = (K, O)-->
+    dw = (cols.T @ dy_flat).T.reshape(w.shape)
+    # (M, O) -> (O, )
     db = dy_flat.sum(axis=0)
-    dx = col2im(dcol, x.shape, kh, kw, stride=stride, pad=pad)
+    # (N*OH*OW, C*kh*kw) -> (N,C,H,W)
+    dx = col2im(dcols, x.shape, kh, kw, stride=stride, pad=pad)
+
+    return dx, dw, db
     
 
 

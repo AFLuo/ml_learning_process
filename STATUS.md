@@ -11,8 +11,9 @@ Read it before touching anything.
 | 2 — tensor engine | **done** | `w1/tensor/`, 14/14 tests |
 | 3 — MLP + PyTorch comparison | **done** | `w1/mlp/compare.py` prints PASS, loss diff `0.0`, accuracy `0.920` |
 | 4 — convolution via im2col | **done** | `w1/conv/`, 9/9 tests; gradients also match torch on 5 extra configs; [benchmarks.md](w1/conv/benchmarks.md) |
-| 5 — LeNet/VGG on CIFAR-10 | **next, not started** | see `PLAN.md` |
-| 6+ | not started | see `PLAN.md` |
+| 5 — LeNet/VGG on CIFAR-10 | **done** | `w1/cnn/`, six-row ablation table in [benchmarks.md](w1/cnn/benchmarks.md); best 0.728 (SmallVGG+BN+aug) |
+| 6 — ResNet block + small ResNet | **next, not started** | see `PLAN.md` |
+| 7+ | not started | see `PLAN.md` |
 
 `PLAN.md` holds the 30-day arc; each `w1/*/README.md` holds that day's goal, hints
 and definition of done. `principle.md` holds architecture and loss design rules;
@@ -30,8 +31,9 @@ formulation; `w1/conv/MATH.md` the convolution/index rules, and
 - This machine's BLAS emits **spurious** FP warnings from matmul; `pytest.ini`
   filters only that message and nothing else.
 - GitHub is sometimes throttled (0–60 KB/s); PyPI is fast.
-- **torchvision is not installed.** Day 5's CIFAR-10 needs it plus a ~170 MB
-  download; install into `.venv` when you start.
+- **torchvision 0.23.0 is installed** and CIFAR-10 is in `w1/cnn/data/` (gitignored,
+  170 MB, took 39 min to download at ~50 KB/s). Training runs on MPS at ~7 s/epoch
+  for LeNet, ~10 s/epoch for SmallVGG.
 
 ## Decisions made, and why
 
@@ -59,14 +61,14 @@ formulation; `w1/conv/MATH.md` the convolution/index rules, and
 
 ## Next action
 
-Day 5: LeNet → VGG on CIFAR-10 with `torch`, adding batch norm, augmentation and
-dropout, ablating one change at a time. First install `torchvision` into `.venv`
-and fetch the dataset (both need network; PyPI is fast, the dataset host may not
-be). Per the plan's Day 5 row: `w1/cnn/`.
+Day 6: ResNet block from scratch (basic + bottleneck) and train a small ResNet on
+CIFAR-10. Plan row: `w1/resnet/`. Reuse `w1/cnn/data.py`; the interesting part is
+whether the identity shortcut lets a deeper plain net actually train.
 
-Day 4 is closed: 9/9 tests, five extra configurations verified against
-`torch.nn.functional.conv2d`, benchmark table in `w1/conv/benchmarks.md`. If a new
-session needs the convolution internals, read `w1/conv/MATH.md` first.
+Day 5 is closed: six-row ablation table, BN the only regulariser that helped at
+this budget, augmentation+BN worth +20 points on the deeper model. Read
+`w1/cnn/benchmarks.md` before repeating the experiment; the caveats there (one
+seed, 5 epochs, the last row confounds two changes) are part of the result.
 
 ## Guardrails
 

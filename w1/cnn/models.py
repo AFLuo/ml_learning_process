@@ -7,8 +7,8 @@ not accuracy, it is to see what each regulariser buys.
 import torch.nn as nn
 
 
-def _conv_block(cin, cout, k, bn):
-    layers = [nn.Conv2d(cin, cout, k)]
+def _conv_block(cin, cout, k, bn, pad=0):
+    layers = [nn.Conv2d(cin, cout, k, padding=pad)]
     if bn:
         layers.append(nn.BatchNorm2d(cout))
     layers.append(nn.ReLU(inplace=True))
@@ -42,9 +42,9 @@ class SmallVGG(nn.Module):
     def __init__(self, bn=False, dropout=0.0, num_classes=10):
         super().__init__()
         self.features = nn.Sequential(
-            *_conv_block(3, 32, 3, bn), *_conv_block(32, 32, 3, bn), nn.MaxPool2d(2),
-            *_conv_block(32, 64, 3, bn), *_conv_block(64, 64, 3, bn), nn.MaxPool2d(2),
-            *_conv_block(64, 128, 3, bn), *_conv_block(128, 128, 3, bn), nn.MaxPool2d(2),
+            *_conv_block(3, 32, 3, bn, 1), *_conv_block(32, 32, 3, bn, 1), nn.MaxPool2d(2),
+            *_conv_block(32, 64, 3, bn, 1), *_conv_block(64, 64, 3, bn, 1), nn.MaxPool2d(2),
+            *_conv_block(64, 128, 3, bn, 1), *_conv_block(128, 128, 3, bn, 1), nn.MaxPool2d(2),
         )
         self.classifier = nn.Sequential(
             nn.AdaptiveAvgPool2d(1),

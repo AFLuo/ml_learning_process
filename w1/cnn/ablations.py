@@ -23,6 +23,7 @@ RUNS = [
     ("LeNet + BN", ["--model", "lenet", "--bn"]),
     ("LeNet + dropout 0.3", ["--model", "lenet", "--dropout", "0.3"]),
     ("LeNet + augmentation", ["--model", "lenet", "--augment"]),
+    ("SmallVGG baseline", ["--model", "vgg"]),
     ("SmallVGG + BN + augmentation", ["--model", "vgg", "--bn", "--augment"]),
 ]
 
@@ -54,13 +55,17 @@ def main():
         print("no runs completed")
         return
 
-    baseline = rows[0]["final_acc"]
+    by_label = {r["label"]: r["final_acc"] for r in rows}
+    base_lenet = by_label.get("LeNet baseline", rows[0]["final_acc"])
+    base_vgg = by_label.get("SmallVGG baseline", base_lenet)
+
     lines = [
-        "| run | test acc | Δ vs baseline | params | time |",
+        "| run | test acc | Δ vs its baseline | params | time |",
         "|---|---|---|---|---|",
     ]
     for r in rows:
-        delta = r["final_acc"] - baseline
+        base = base_vgg if r["label"].startswith("SmallVGG") else base_lenet
+        delta = r["final_acc"] - base
         sign = "+" if delta >= 0 else ""
         lines.append(
             f"| {r['label']} | {r['final_acc']:.3f} | {sign}{delta:.3f} | "

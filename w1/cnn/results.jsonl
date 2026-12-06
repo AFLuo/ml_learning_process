@@ -1,0 +1,6 @@
+{"model": "lenet", "bn": false, "dropout": 0.0, "augment": false, "epochs": 5, "params": 62006, "final_acc": 0.5888, "best_acc": 0.5888, "seconds": 23.9, "device": "mps", "label": "LeNet baseline"}
+{"model": "lenet", "bn": true, "dropout": 0.0, "augment": false, "epochs": 5, "params": 62050, "final_acc": 0.6244, "best_acc": 0.6244, "seconds": 30.4, "device": "mps", "label": "LeNet + BN"}
+{"model": "lenet", "bn": false, "dropout": 0.3, "augment": false, "epochs": 5, "params": 62006, "final_acc": 0.563, "best_acc": 0.563, "seconds": 26.7, "device": "mps", "label": "LeNet + dropout 0.3"}
+{"model": "lenet", "bn": false, "dropout": 0.0, "augment": true, "epochs": 5, "params": 62006, "final_acc": 0.5571, "best_acc": 0.5571, "seconds": 33.5, "device": "mps", "label": "LeNet + augmentation"}
+{"model": "vgg", "bn": false, "dropout": 0.0, "augment": false, "epochs": 5, "params": 288298, "final_acc": 0.5239, "best_acc": 0.5239, "seconds": 44.2, "device": "mps", "label": "SmallVGG baseline"}
+{"model": "vgg", "bn": true, "dropout": 0.0, "augment": true, "epochs": 5, "params": 289194, "final_acc": 0.7281, "best_acc": 0.7281, "seconds": 62.5, "device": "mps", "label": "SmallVGG + BN + augmentation"}

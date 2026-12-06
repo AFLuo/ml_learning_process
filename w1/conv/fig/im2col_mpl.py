@@ -1,10 +1,14 @@
-"""How convolution becomes a matmul: 5x5 image, 3x3 kernel, stride 1.
+"""How convolution becomes a matmul.
 
-Writes im2col_mpl.pdf next to this file, and a PNG to /tmp for quick viewing.
+Top row:  stride 1 on a 5x5 image -> 9 patches -> cols (9, 9).
+Bottom:   stride 2 on a 6x6 image -> 4 patches -> cols (4, 9), and the last
+          row/column are never visited, which is why the output size uses floor.
 
-    MPLCONFIGDIR=../../.tools/mplcache ../../.venv/bin/python im2col_mpl.py
+    bash build.sh                    # PDF only
+    IM2COL_PNG=1 bash build.sh       # also /tmp/im2col.png for quick viewing
 """
 
+import os
 import pathlib
 
 import matplotlib
@@ -12,7 +16,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.patches import FancyArrowPatch, Rectangle
+from matplotlib.patches import Rectangle
 
 HERE = pathlib.Path(__file__).resolve().parent
 
@@ -23,16 +27,6 @@ plt.rcParams.update({
     "font.size": 9,
 })
 
-N = 1
-C = 1
-H = W = 5
-K = 3
-S = 1
-OH = (H - K) // S + 1
-OW = (W - K) // S + 1
-n_patches = OH * OW
-patch_size = K * K
-
 
 def im2col(x, k, s=1):
     oh = (x.shape[0] - k) // s + 1
@@ -40,65 +34,60 @@ def im2col(x, k, s=1):
     cols = np.zeros((oh * ow, k * k))
     for i in range(oh):
         for j in range(ow):
-            patch = x[i * s:i * s + k, j * s:j * s + k]
-            cols[i * ow + j] = patch.reshape(-1)
-    return cols
+            cols[i * ow + j] = x[i * s:i * s + k, j * s:j * s + k].reshape(-1)
+    return cols, oh, ow
 
 
-x = np.arange(1, H * W + 1, dtype=float).reshape(H, W)
-cols = im2col(x, K, S)
+# ------------------------------------------------------------------ inputs
+x1 = np.arange(1, 26, dtype=float).reshape(5, 5)
+cols1, oh1, ow1 = im2col(x1, 3, 1)
 
-fig, axes = plt.subplots(
-    1, 3, figsize=(12.4, 4.3), gridspec_kw={"width_ratios": [1.0, 1.15, 1.25]}
-)
+x2 = np.arange(1, 37, dtype=float).reshape(6, 6)
+cols2, oh2, ow2 = im2col(x2, 3, 2)
 
-# ---------------------------------------------------------------- panel A
-ax = axes[0]
-ax.imshow(x, cmap="Blues", vmin=0, vmax=x.max() + 2)
-for i in range(H):
-    for j in range(W):
-        ax.text(j, i, int(x[i, j]), ha="center", va="center", fontsize=8)
+fig = plt.figure(figsize=(12.4, 8.9))
+gs = fig.add_gridspec(2, 3, height_ratios=[1.0, 1.05], hspace=0.42, wspace=0.28)
+
+# ------------------------------------------------------------ panel A: s=1
+ax = fig.add_subplot(gs[0, 0])
+ax.imshow(x1, cmap="Blues", vmin=0, vmax=x1.max() + 2)
+for i in range(5):
+    for j in range(5):
+        ax.text(j, i, int(x1[i, j]), ha="center", va="center", fontsize=8)
 
 colors = ["#d62728", "#2ca02c", "#1f77b4"]
-positions = [(0, 0), (1, 1), (2, 2)]
-for (pi, pj), col in zip(positions, colors):
-    ax.add_patch(Rectangle((pj - 0.5, pi - 0.5), K, K, fill=False, lw=2.0, ec=col))
+for (pi, pj), col in zip([(0, 0), (1, 1), (2, 2)], colors):
+    ax.add_patch(Rectangle((pj - 0.5, pi - 0.5), 3, 3, fill=False, lw=2.0, ec=col))
 
-ax.set_xticks(range(W))
-ax.set_yticks(range(H))
+ax.set_xticks(range(5))
+ax.set_yticks(range(5))
+ax.tick_params(labelsize=7)
 ax.set_title(
-    r"input $x$: $(N,C,H,W)=(1,1,5,5)$" + "\n"
-    + rf"$k=3$, $s=1$ $\rightarrow$ ${n_patches}$ patches"
-    + "\n"
-    + r"(red, green, blue) $=$ patches $(0,0),(1,1),(2,2)$",
+    r"$s=1$ on $(1,1,5,5)$, $k=3$" + "\n" + r"$\rightarrow$ $9$ patches"
+    + "\n" + r"(red, green, blue) $=$ patches $(0,0),(1,1),(2,2)$",
     fontsize=8,
 )
-ax.tick_params(labelsize=7)
 
-# ---------------------------------------------------------------- panel B
-ax = axes[1]
-im = ax.imshow(cols, cmap="Greens", aspect="auto")
-for r in range(n_patches):
-    for c in range(patch_size):
-        ax.text(c, r, int(cols[r, c]), ha="center", va="center", fontsize=6)
+# ------------------------------------------------------ panel B: cols for s=1
+ax = fig.add_subplot(gs[0, 1])
+ax.imshow(cols1, cmap="Greens", aspect="auto")
+for r in range(cols1.shape[0]):
+    for c in range(cols1.shape[1]):
+        ax.text(c, r, int(cols1[r, c]), ha="center", va="center", fontsize=6)
 
-rows = [0, 1, 2, 3]
-labels = []
-for r in range(n_patches):
-    i, j = divmod(r, OW)
-    labels.append(rf"$({i},{j})$")
-ax.set_yticks(range(n_patches))
-ax.set_yticklabels(labels, fontsize=7)
-ax.set_xticks(range(patch_size))
-ax.set_xlabel(r"flattened patch: $c$ then $k_h$ then $k_w$", fontsize=8)
-ax.set_title(rf"cols: ${n_patches} \times {patch_size}$" + "\n" + "each row is one patch", fontsize=8)
+ax.set_yticks(range(cols1.shape[0]))
+ax.set_yticklabels([rf"$({r // ow1},{r % ow1})$" for r in range(cols1.shape[0])], fontsize=6.5)
+ax.set_xticks(range(9))
+ax.tick_params(axis="x", labelsize=7)
+ax.set_xlabel(r"$c$ then $k_h$ then $k_w$", fontsize=8)
+ax.set_title(rf"cols: ${cols1.shape[0]} \times {cols1.shape[1]}$" + "\n" + "one row per patch", fontsize=8)
 for r, col in zip([0, 4, 8], colors):
-    ax.add_patch(Rectangle((-0.5, r - 0.5), patch_size, 1, fill=False, lw=1.8, ec=col))
+    ax.add_patch(Rectangle((-0.5, r - 0.5), 9, 1, fill=False, lw=1.8, ec=col))
 
-# ---------------------------------------------------------------- panel C
-ax = axes[2]
+# ------------------------------------------------- panel C: the matmul picture
+ax = fig.add_subplot(gs[0, 2])
 ax.set_xlim(0, 10)
-ax.set_ylim(0, 3.4)
+ax.set_ylim(0, 3.2)
 ax.axis("off")
 
 
@@ -107,35 +96,75 @@ def box(x0, y0, w, h, text, color):
     ax.text(x0 + w / 2, y0 + h / 2, text, ha="center", va="center", fontsize=7.5)
 
 
-box(0.3, 1.0, 2.9, 1.6, rf"cols" + "\n" + rf"${n_patches}\times{patch_size}$", "#c7e9c0")
-box(4.4, 1.0, 1.5, 1.6, r"$w_{\mathrm{flat}}$" + "\n" + rf"${patch_size}\times O$", "#fdae6b")
-box(7.2, 1.0, 2.0, 1.6, r"$y_{\mathrm{flat}}$" + "\n" + rf"${n_patches}\times O$", "#9ecae1")
-
-ax.text(3.6, 1.8, r"$@$", ha="center", va="center", fontsize=16)
-ax.text(6.55, 1.8, r"$=$", ha="center", va="center", fontsize=16)
-ax.text(
-    5.0,
-    2.65,
-    r"$y = \mathrm{reshape}(N,O_H,O_W,O)$" + "\n" + r"$\mathrm{transpose}(0,3,1,2)$",
-    ha="center",
-    va="bottom",
-    fontsize=8,
-)
-ax.text(
-    5.0,
-    0.35,
-    "one row of $y$ = one patch's scores for all $O$ filters",
-    ha="center",
-    va="top",
-    fontsize=7.5,
-)
+box(0.2, 0.9, 3.0, 1.7, "cols" + "\n" + r"$M\times K$", "#c7e9c0")
+box(4.4, 0.9, 1.5, 1.7, r"$w_{\mathrm{flat}}$" + "\n" + r"$K\times O$", "#fdae6b")
+box(7.3, 0.9, 2.0, 1.7, r"$y_{\mathrm{flat}}$" + "\n" + r"$M\times O$", "#9ecae1")
+ax.text(3.75, 1.75, r"$@$", ha="center", va="center", fontsize=16)
+ax.text(6.75, 1.75, r"$=$", ha="center", va="center", fontsize=16)
+ax.text(5.0, 2.75, r"$M = N\,O_H\,O_W$,  $K = C\,k_h k_w$", ha="center", fontsize=8)
+ax.text(5.0, 0.55, r"$y$: $\mathrm{reshape}(N,O_H,O_W,O)$ then transpose", ha="center", fontsize=7.5)
 ax.set_title("the whole convolution is one matmul", fontsize=8)
 
-fig.tight_layout(pad=0.6)
-fig.savefig(HERE / "im2col_mpl.pdf", bbox_inches="tight", pad_inches=0.03)
-import os
-if os.environ.get("IM2COL_PNG"):          # optional raster for quick viewing
-    fig.savefig("/tmp/im2col.png", dpi=170, bbox_inches="tight", pad_inches=0.03)
+# -------------------------------------------------- panel D: s=2, dropped strip
+ax = fig.add_subplot(gs[1, 0])
+ax.imshow(x2, cmap="Oranges", vmin=0, vmax=x2.max() + 2)
+for i in range(6):
+    for j in range(6):
+        ax.text(j, i, int(x2[i, j]), ha="center", va="center", fontsize=8)
+
+for (pi, pj), col in zip([(0, 0), (0, 2), (2, 0), (2, 2)], ["#d62728", "#2ca02c", "#1f77b4", "#9467bd"]):
+    ax.add_patch(Rectangle((pj - 0.5, pi - 0.5), 3, 3, fill=False, lw=2.0, ec=col))
+
+# the strip the stride never reaches
+ax.add_patch(Rectangle((4.5, -0.5), 1, 6, facecolor="0.55", alpha=0.35, ec="0.35", hatch="///", lw=0.8))
+ax.add_patch(Rectangle((-0.5, 4.5), 6, 1, facecolor="0.55", alpha=0.35, ec="0.35", hatch="///", lw=0.8))
+
+ax.set_xticks(range(6))
+ax.set_yticks(range(6))
+ax.tick_params(labelsize=7)
+ax.set_title(
+    r"$s=2$ on $(1,1,6,6)$, $k=3$" + "\n" + r"$\rightarrow$ $4$ patches; row $5$ and column $5$ never visited",
+    fontsize=8,
+)
+
+# ------------------------------------------------- panel E: cols for s=2 + the count
+ax = fig.add_subplot(gs[1, 1])
+ax.imshow(cols2, cmap="Purples", aspect="auto")
+for r in range(cols2.shape[0]):
+    for c in range(cols2.shape[1]):
+        ax.text(c, r, int(cols2[r, c]), ha="center", va="center", fontsize=6.5)
+
+ax.set_yticks(range(cols2.shape[0]))
+ax.set_yticklabels([rf"$({r // ow2},{r % ow2})$" for r in range(cols2.shape[0])], fontsize=7)
+ax.set_xticks(range(9))
+ax.tick_params(axis="x", labelsize=7)
+ax.set_xlabel(r"$c$ then $k_h$ then $k_w$", fontsize=8)
+ax.set_title(rf"cols: ${cols2.shape[0]} \times {cols2.shape[1]}$", fontsize=8)
+
+# ---------------------------------------------------------- panel F: why floor
+ax = fig.add_subplot(gs[1, 2])
+ax.axis("off")
+ax.set_xlim(0, 10)
+ax.set_ylim(0, 3.2)
+text = (
+    r"start positions: $0,\, s,\, 2s,\dots$ while $t+k\le H+2p$"
+    "\n\n"
+    r"$s=2$, $k=3$, $H=6$:  starts $0,\,2$"
+    "\n"
+    r"$4+3=7>6$, so $4$ is rejected"
+    "\n\n"
+    r"$O_H=\left\lfloor\dfrac{6+0-3}{2}\right\rfloor+1=2$"
+    "\n\n"
+    r"the leftover strip is dropped, not padded:"
+    "\n"
+    r"that is why the formula uses floor, not ceil"
+)
+ax.text(0.0, 3.0, text, ha="left", va="top", fontsize=8.5, linespacing=1.5)
+ax.set_title("floor, not ceil", fontsize=8)
+
+fig.savefig(HERE / "im2col_mpl.pdf", bbox_inches="tight", pad_inches=0.04)
+if os.environ.get("IM2COL_PNG"):
+    fig.savefig("/tmp/im2col.png", dpi=160, bbox_inches="tight", pad_inches=0.04)
     print("wrote im2col_mpl.pdf and /tmp/im2col.png")
 else:
     print("wrote im2col_mpl.pdf")

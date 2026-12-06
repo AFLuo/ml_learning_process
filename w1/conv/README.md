@@ -18,7 +18,7 @@ $${\underbrace{\text{cols}}_{(N \cdot O_H O_W)\ \times\ (C k_h k_w)}} \; @ \; {\
 | `conv.py` | **your job**: four functions |
 | `test_conv.py` | the contract, against `torch.nn.functional.conv2d` |
 | `MATH.md` | the definition, the index rules, the backward derivation |
-| `fig/im2col_mpl.pdf` | the sliding window, the patch matrix, and the matmul |
+| `fig/im2col_mpl.pdf` | stride 1 and stride 2 side by side, the patch matrix, the matmul, and why the size uses floor |
 | `naive_conv2d` (in `conv.py`) | complete loop version, for shape checks |
 
 ## What each function takes and returns

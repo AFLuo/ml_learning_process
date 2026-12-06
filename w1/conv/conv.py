@@ -20,6 +20,10 @@ def im2col(x, kh, kw, stride=1, pad=0):
     Row (n, i, j) is the patch at output position (i, j) for batch n, flattened
     in C-major order: channel first, then kernel row, then kernel column.
     """
+    # compute the output shape
+    N, C, H, W = x.shape
+    OH = (H + 2 * pad - kh) // stride + 1
+    OW = (W + 2 * pad - kw) // stride + 1
     raise NotImplementedError
 
 

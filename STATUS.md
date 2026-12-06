@@ -1,7 +1,7 @@
 # STATUS — handoff
 
-Updated 2026-12-04, end of session 1. This file is the memory the session itself
-does not keep. Read it before touching anything.
+Updated 2026-12-06. This file is the memory the session itself does not keep.
+Read it before touching anything.
 
 ## Where we are
 
@@ -10,13 +10,15 @@ does not keep. Read it before touching anything.
 | 1 — scalar autograd | **done** | `w1/autograd/`, 19/19 tests; also checked against 300 random DAGs and a 5000-node chain |
 | 2 — tensor engine | **done** | `w1/tensor/`, 14/14 tests |
 | 3 — MLP + PyTorch comparison | **done** | `w1/mlp/compare.py` prints PASS, loss diff `0.0`, accuracy `0.920` |
-| 4 — convolution via im2col | **generated, not started** | `w1/conv/`, 9 tests, all `NotImplementedError` |
-| 5+ | not started | see `PLAN.md` |
+| 4 — convolution via im2col | **done** | `w1/conv/`, 9/9 tests; gradients also match torch on 5 extra configs; [benchmarks.md](w1/conv/benchmarks.md) |
+| 5 — LeNet/VGG on CIFAR-10 | **next, not started** | see `PLAN.md` |
+| 6+ | not started | see `PLAN.md` |
 
 `PLAN.md` holds the 30-day arc; each `w1/*/README.md` holds that day's goal, hints
 and definition of done. `principle.md` holds architecture and loss design rules;
 `w1/tensor/MATH.md` the minimum autograd theory; `w1/mlp/MLP_MATH.md` the MLP
-formulation.
+formulation; `w1/conv/MATH.md` the convolution/index rules, and
+`w1/conv/benchmarks.md` the measured naive-vs-im2col-vs-torch comparison.
 
 ## Environment
 
@@ -28,6 +30,8 @@ formulation.
 - This machine's BLAS emits **spurious** FP warnings from matmul; `pytest.ini`
   filters only that message and nothing else.
 - GitHub is sometimes throttled (0–60 KB/s); PyPI is fast.
+- **torchvision is not installed.** Day 5's CIFAR-10 needs it plus a ~170 MB
+  download; install into `.venv` when you start.
 
 ## Decisions made, and why
 
@@ -55,9 +59,14 @@ formulation.
 
 ## Next action
 
-Day 4: read `w1/conv/README.md`, implement the four functions in `w1/conv/conv.py`
-(`im2col`, `col2im`, `conv2d_forward`, `conv2d_backward`) until `pytest w1/conv -q`
-shows 9 passed, then benchmark `naive_conv2d` against the im2col version.
+Day 5: LeNet → VGG on CIFAR-10 with `torch`, adding batch norm, augmentation and
+dropout, ablating one change at a time. First install `torchvision` into `.venv`
+and fetch the dataset (both need network; PyPI is fast, the dataset host may not
+be). Per the plan's Day 5 row: `w1/cnn/`.
+
+Day 4 is closed: 9/9 tests, five extra configurations verified against
+`torch.nn.functional.conv2d`, benchmark table in `w1/conv/benchmarks.md`. If a new
+session needs the convolution internals, read `w1/conv/MATH.md` first.
 
 ## Guardrails
 

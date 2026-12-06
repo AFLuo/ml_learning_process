@@ -95,7 +95,7 @@ def conv2d_backward(dy, x, w, b, stride=1, pad=0):
     dy_flat =dy.transpose(0,2,3,1).reshape(N * OH * OW, O)
     # (M, O) @ (O, K) = (M, K)
     dcols = dy_flat @ w.reshape(O, -1)
-    # (M, K).T * (M, O) = (K, O)-->
+    # (M, K).T * (M, O) = (K, O) --> (O, K) --> (O, C, kh, kw)
     dw = (cols.T @ dy_flat).T.reshape(w.shape)
     # (M, O) -> (O, )
     db = dy_flat.sum(axis=0)

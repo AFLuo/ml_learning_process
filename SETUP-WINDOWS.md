@@ -98,9 +98,13 @@ or copy `w1/cnn/data/` from the Mac — it is just two files and runs anywhere.
   .\install.ps1
   ```
 
-  That file is what makes sessions render equations as LaTeX and understand
-  `/gup`; without it, only the workspace `AGENTS.md` (in this clone) applies.
-  To update it later: `git pull` in `dsh-agents`, then `.\install.ps1` again.
+  Verified on Windows 2026-12-07 (installed file hash matches the repo copy). If
+  the execution policy blocks the script, run
+  `powershell -ExecutionPolicy Bypass -File .\install.ps1` — that needs no
+  permanent policy change. The file is what makes sessions render equations as
+  LaTeX and understand `/gup`; without it, only the workspace `AGENTS.md` (in this
+  clone) applies. To update it later: `git pull` in `dsh-agents`, then
+  `.\install.ps1` again.
 - **Plugins.** If chat LaTeX rendering matters, reinstall the plugin in the
   Windows profile:
 
@@ -114,9 +118,9 @@ or copy `w1/cnn/data/` from the Mac — it is just two files and runs anywhere.
 
 ## 6. Optional: TeX for figures
 
-Only needed if you rebuild the TikZ/matplotlib PDFs. Install MiKTeX or TeX Live and
-make sure `pdflatex` is on `PATH`; matplotlib's `usetex` also wants `dvipng` and
-Ghostscript.
+Figures build without TeX: the scripts fall back to matplotlib mathtext. Installing
+MiKTeX or TeX Live switches them to real LaTeX text automatically (they use
+`usetex` when `latex` is on `PATH`); `dvipng` should be on `PATH` too.
 
 ## 7. Verify the transfer
 

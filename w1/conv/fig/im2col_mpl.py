@@ -10,6 +10,7 @@ Bottom:   stride 2 on a 6x6 image -> 4 patches -> cols (4, 9), and the last
 
 import os
 import pathlib
+import shutil
 
 import matplotlib
 
@@ -20,12 +21,16 @@ from matplotlib.patches import Rectangle
 
 HERE = pathlib.Path(__file__).resolve().parent
 
+HAS_LATEX = shutil.which("latex") is not None
 plt.rcParams.update({
-    "text.usetex": True,
+    "text.usetex": HAS_LATEX,
     "text.latex.preamble": r"\usepackage{amsmath,amssymb}",
     "font.family": "serif",
     "font.size": 9,
 })
+if not HAS_LATEX:
+    plt.rcParams["mathtext.fontset"] = "cm"
+    print("note: latex not found -> mathtext fallback (install TeX Live for identical fonts)")
 
 
 def im2col(x, k, s=1):
@@ -147,7 +152,7 @@ ax.axis("off")
 ax.set_xlim(0, 10)
 ax.set_ylim(0, 3.2)
 text = (
-    r"start positions: $0,\, s,\, 2s,\dots$ while $t+k\le H+2p$"
+    r"start positions: $0,\, s,\, 2s,\dots$ while $t+k\leq H+2p$"
     "\n\n"
     r"$s=2$, $k=3$, $H=6$:  starts $0,\,2$"
     "\n"

@@ -38,15 +38,17 @@ formulation; `w1/conv/MATH.md` the convolution/index rules, and
 - Network: system proxy `127.0.0.1:7897`. `curl` needs `--ssl-no-revoke` for
   `cave.cs.toronto.edu`, whose revocation check stalls. GitHub SSH is fine;
   the CIFAR-10 tarball came down at ~160 KB/s.
-- No TeX on Windows yet (`pdflatex` missing), so figures cannot be rebuilt; also
+- No TeX on Windows yet (`latex`/`pdflatex` missing), so figures fall back to
+  mathtext; installing TeX Live switches them back to LaTeX automatically. Also
   no `libgs`, no `pdftoppm`.
 - Global DSH config now lives in **`github.com/AFLuo/dsh-agents`** (pushed
-  2026-12-07): `AGENTS.md`, `install.sh`, `install.ps1`, `plugins.md`. To restore on
-  Windows: clone it, run `.\install.ps1` (it writes `%USERPROFILE%\.dsh\AGENTS.md`
-  and backs up any existing file), then `dsh plugin add github:sbvan/dsh-latex
-  --profile desktop`. A clone alone is not enough — DSH reads its own home, not the
-  repo. `install.ps1` has not been executed on real Windows yet; `install.sh` is
-  verified (clone -> install -> hash matches).
+  2026-12-07): `AGENTS.md`, `install.sh`, `install.ps1`, `plugins.md`. Installed on
+  Windows 2026-12-07: clone to `%USERPROFILE%\dsh-agents`, then `.\install.ps1`
+  writes `%USERPROFILE%\.dsh\AGENTS.md` (verified, hash matches; it backs up an
+  existing file). If PowerShell blocks the script:
+  `powershell -ExecutionPolicy Bypass -File .\install.ps1`. A clone alone is not
+  enough — DSH reads its own home, not the repo. The `dsh-latex` plugin is still
+  missing on this profile.
 
 ## Decisions made, and why
 
@@ -54,8 +56,10 @@ formulation; `w1/conv/MATH.md` the convolution/index rules, and
   a 102-line minimum: that theory was causing more confusion than value. Do not
   reintroduce it unless asked.
 - **Finish your own engine before using torch** was chosen over skipping ahead.
-- **Figures: TikZ only, PDF only, one `fig/` per day** with its own `build.sh`.
-  The matplotlib version was built, compared, then deleted (`4b1e8d4` → `2a999c9`).
+- **Figures: matplotlib only, PDF only, one `fig/` per day** with its own `build.sh`;
+  text goes through LaTeX when `latex` is on PATH and falls back to mathtext
+  otherwise, so a machine without TeX still builds. TikZ was retired 2026-12-07;
+  `w1/mlp/fig/mlp_tikz.tex` is kept as the previous version.
   PDF keeps real selectable text; the SVG route flattened labels into outlines.
 - **`pytest.ini`** filters `.*encountered in matmul` because of the BLAS bug above.
 - **`dsh-latex` plugin is installed on the Mac** (profile `desktop`) so chat renders

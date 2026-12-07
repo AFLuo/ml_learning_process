@@ -38,8 +38,7 @@ formulation; `w1/conv/MATH.md` the convolution/index rules, and
 - Network: system proxy `127.0.0.1:7897`. `curl` needs `--ssl-no-revoke` for
   `cave.cs.toronto.edu`, whose revocation check stalls. GitHub SSH is fine;
   the CIFAR-10 tarball came down at ~160 KB/s.
-- No TeX on Windows yet (`latex`/`pdflatex` missing), so figures fall back to
-  mathtext; installing TeX Live switches them back to LaTeX automatically. Also
+- No TeX on Windows yet (`pdflatex` missing), so figures cannot be rebuilt; also
   no `libgs`, no `pdftoppm`.
 - Global DSH config now lives in **`github.com/AFLuo/dsh-agents`** (pushed
   2026-12-07): `AGENTS.md`, `install.sh`, `install.ps1`, `plugins.md`. Installed on
@@ -56,10 +55,8 @@ formulation; `w1/conv/MATH.md` the convolution/index rules, and
   a 102-line minimum: that theory was causing more confusion than value. Do not
   reintroduce it unless asked.
 - **Finish your own engine before using torch** was chosen over skipping ahead.
-- **Figures: matplotlib only, PDF only, one `fig/` per day** with its own `build.sh`;
-  text goes through LaTeX when `latex` is on PATH and falls back to mathtext
-  otherwise, so a machine without TeX still builds. TikZ was retired 2026-12-07;
-  `w1/mlp/fig/mlp_tikz.tex` is kept as the previous version.
+- **Figures: TikZ only, PDF only, one `fig/` per day** with its own `build.sh`.
+  The matplotlib version was built, compared, then deleted (`4b1e8d4` → `2a999c9`).
   PDF keeps real selectable text; the SVG route flattened labels into outlines.
 - **`pytest.ini`** filters `.*encountered in matmul` because of the BLAS bug above.
 - **`dsh-latex` plugin is installed on the Mac** (profile `desktop`) so chat renders

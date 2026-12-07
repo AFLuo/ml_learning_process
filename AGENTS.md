@@ -14,6 +14,5 @@ Rules that apply in this workspace:
   hand over a completed solution unless asked.
 - Commit and push after each finished step (`git push` to `origin main`), and update
   `STATUS.md` when the state changes.
-- Figures: matplotlib scripts, PDF output, inside each day's `fig/` directory;
-  text uses LaTeX when `latex` is on PATH and mathtext otherwise.
+- Figures: TikZ source with PDF output, inside each day's `fig/` directory.
 - All equations in `$...$` / `$$...$$`, in chat as well as in files.

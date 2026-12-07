@@ -118,9 +118,9 @@ or copy `w1/cnn/data/` from the Mac — it is just two files and runs anywhere.
 
 ## 6. Optional: TeX for figures
 
-Figures build without TeX: the scripts fall back to matplotlib mathtext. Installing
-MiKTeX or TeX Live switches them to real LaTeX text automatically (they use
-`usetex` when `latex` is on `PATH`); `dvipng` should be on `PATH` too.
+Only needed if you rebuild the TikZ/matplotlib PDFs. Install MiKTeX or TeX Live and
+make sure `pdflatex` is on `PATH`; matplotlib's `usetex` also wants `dvipng` and
+Ghostscript.
 
 ## 7. Verify the transfer
 

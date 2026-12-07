@@ -2,4 +2,4 @@
 # Build this figure (PDF only).
 set -euo pipefail
 cd "$(dirname "$0")"
-MPLCONFIGDIR="$PWD/../../../.tools/mplcache" ../../../.venv/Scripts/python.exe im2col_mpl.py
+MPLCONFIGDIR="$PWD/../../../.tools/mplcache" ../../../.venv/bin/python im2col_mpl.py

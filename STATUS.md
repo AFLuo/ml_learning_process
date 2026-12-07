@@ -40,8 +40,13 @@ formulation; `w1/conv/MATH.md` the convolution/index rules, and
   the CIFAR-10 tarball came down at ~160 KB/s.
 - No TeX on Windows yet (`pdflatex` missing), so figures cannot be rebuilt; also
   no `libgs`, no `pdftoppm`.
-- DSH side not restored yet: `~/.dsh/AGENTS.md` and the `dsh-latex` plugin are
-  still only on the Mac (step 5 of SETUP-WINDOWS.md).
+- Global DSH config now lives in **`github.com/AFLuo/dsh-agents`** (pushed
+  2026-12-07): `AGENTS.md`, `install.sh`, `install.ps1`, `plugins.md`. To restore on
+  Windows: clone it, run `.\install.ps1` (it writes `%USERPROFILE%\.dsh\AGENTS.md`
+  and backs up any existing file), then `dsh plugin add github:sbvan/dsh-latex
+  --profile desktop`. A clone alone is not enough — DSH reads its own home, not the
+  repo. `install.ps1` has not been executed on real Windows yet; `install.sh` is
+  verified (clone -> install -> hash matches).
 
 ## Decisions made, and why
 

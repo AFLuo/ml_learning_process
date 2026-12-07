@@ -23,20 +23,25 @@ formulation; `w1/conv/MATH.md` the convolution/index rules, and
 
 ## Environment
 
-- `.venv` = Python 3.9.6, torch 2.8.0 (MPS works), numpy 2.0.2, matplotlib 3.9.4,
-  pymupdf. **numpy 2**: `np.float` no longer exists.
-- TeX Live 2025: `pdflatex`/`latex` work; **`lualatex` fails** (its font cache is
-  outside the sandbox).
-- No `libgs`, no `pdftoppm`, no Inkscape, no graphviz. `qlmanage` is blocked.
-- This machine's BLAS emits **spurious** FP warnings from matmul; `pytest.ini`
-  filters only that message and nothing else.
-- GitHub is sometimes throttled (0–60 KB/s); PyPI is fast.
-- **Moving to Windows 11 + RTX 5080** (2026-12-07): see [SETUP-WINDOWS.md](SETUP-WINDOWS.md).
-  A macOS venv is not portable; the CUDA wheel must be `cu128` (Blackwell, sm_120).
-  `w1/cnn/train.py` now prefers `cuda`, then `mps`, then `cpu`.
-- **torchvision 0.23.0 is installed** and CIFAR-10 is in `w1/cnn/data/` (gitignored,
-  170 MB, took 39 min to download at ~50 KB/s). Training runs on MPS at ~7 s/epoch
-  for LeNet, ~10 s/epoch for SmallVGG.
+- **Windows 11 + RTX 5080** (16 GB, sm_120, driver 621.24, PCIe 5.0 x16). Moved from
+  macOS on 2026-12-07; the checklist was [SETUP-WINDOWS.md](SETUP-WINDOWS.md).
+- `.venv` = Python 3.12.10, torch 2.11.0+cu128, torchvision 0.26.0, numpy 2.5.4,
+  matplotlib 3.11.2, pytest 9.2.0, pymupdf 2.2. **numpy 2**: `np.float` no longer exists.
+- `torch.cuda.is_available()` is True, capability `(12, 0)`; a 4096³ fp32 matmul
+  measures ~36 TFLOP/s, so the GPU side is healthy.
+- CIFAR-10 is back in `w1/cnn/data/` (gitignored) and `pytest w1` = 42 passed.
+  LeNet 1 epoch ≈ 20 s on cuda (acc 0.43). The 32×32 net is launch-bound, not
+  compute-bound: the GPU idles at ~1.3 GHz of 3.1 GHz and 3% utilisation, so the
+  Mac's ~7 s/epoch MPS number was not beaten — bigger models should differ.
+- pip hangs in its startup self-version check on this machine; `.venv/pip.ini`
+  disables it and points at the Tsinghua mirror (official PyPI is slow here).
+- Network: system proxy `127.0.0.1:7897`. `curl` needs `--ssl-no-revoke` for
+  `cave.cs.toronto.edu`, whose revocation check stalls. GitHub SSH is fine;
+  the CIFAR-10 tarball came down at ~160 KB/s.
+- No TeX on Windows yet (`pdflatex` missing), so figures cannot be rebuilt; also
+  no `libgs`, no `pdftoppm`.
+- DSH side not restored yet: `~/.dsh/AGENTS.md` and the `dsh-latex` plugin are
+  still only on the Mac (step 5 of SETUP-WINDOWS.md).
 
 ## Decisions made, and why
 
@@ -48,7 +53,8 @@ formulation; `w1/conv/MATH.md` the convolution/index rules, and
   The matplotlib version was built, compared, then deleted (`4b1e8d4` → `2a999c9`).
   PDF keeps real selectable text; the SVG route flattened labels into outlines.
 - **`pytest.ini`** filters `.*encountered in matmul` because of the BLAS bug above.
-- **`dsh-latex` plugin is installed** (profile `desktop`) so chat renders `$...$`.
+- **`dsh-latex` plugin is installed on the Mac** (profile `desktop`) so chat renders
+  `$...$`; not yet reinstalled on Windows.
 - **`~/.dsh/AGENTS.md` rules 4 and 5** encode "all equations in LaTeX" and the
   `/gup <topic>` ground-up explanation command.
 

@@ -53,7 +53,13 @@ def main():
 
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
-    device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+    if torch.cuda.is_available():            # Windows/Linux + NVIDIA
+        device = torch.device("cuda")
+    elif getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
+        device = torch.device("mps")
+    else:
+        device = torch.device("cpu")
+
 
     train_loader, test_loader = get_loaders(args.batch_size, args.augment)
     model = build(args.model, bn=args.bn, dropout=args.dropout).to(device)

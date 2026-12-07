@@ -31,6 +31,9 @@ formulation; `w1/conv/MATH.md` the convolution/index rules, and
 - This machine's BLAS emits **spurious** FP warnings from matmul; `pytest.ini`
   filters only that message and nothing else.
 - GitHub is sometimes throttled (0–60 KB/s); PyPI is fast.
+- **Moving to Windows 11 + RTX 5080** (2026-12-07): see [SETUP-WINDOWS.md](SETUP-WINDOWS.md).
+  A macOS venv is not portable; the CUDA wheel must be `cu128` (Blackwell, sm_120).
+  `w1/cnn/train.py` now prefers `cuda`, then `mps`, then `cpu`.
 - **torchvision 0.23.0 is installed** and CIFAR-10 is in `w1/cnn/data/` (gitignored,
   170 MB, took 39 min to download at ~50 KB/s). Training runs on MPS at ~7 s/epoch
   for LeNet, ~10 s/epoch for SmallVGG.

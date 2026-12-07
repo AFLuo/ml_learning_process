@@ -88,10 +88,19 @@ or copy `w1/cnn/data/` from the Mac — it is just two files and runs anywhere.
 
 ## 5. DSH configuration (not in git)
 
-- **Global rules.** Copy the Mac's `~/.dsh/AGENTS.md` to
-  `%USERPROFILE%\.dsh\AGENTS.md`. That file is what makes sessions render
-  equations as LaTeX and understand `/gup`; without it, only the workspace
-  `AGENTS.md` (in the clone) applies.
+- **Global rules.** They live in a separate repo, `github.com/AFLuo/dsh-agents`.
+  Clone it and run the installer — the file must end up at
+  `%USERPROFILE%\.dsh\AGENTS.md`, which a clone alone does not do:
+
+  ```powershell
+  git clone git@github.com:AFLuo/dsh-agents.git $env:USERPROFILE\dsh-agents
+  cd $env:USERPROFILE\dsh-agents
+  .\install.ps1
+  ```
+
+  That file is what makes sessions render equations as LaTeX and understand
+  `/gup`; without it, only the workspace `AGENTS.md` (in this clone) applies.
+  To update it later: `git pull` in `dsh-agents`, then `.\install.ps1` again.
 - **Plugins.** If chat LaTeX rendering matters, reinstall the plugin in the
   Windows profile:
 
